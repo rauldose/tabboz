@@ -1,0 +1,31 @@
+// Tabboz 3D - plays the original 1990s WAV files (resources/wavs/tabsNNNN.wav).
+// The C code also calls sounds 401, 601 and 1400, which never shipped: those stay silent.
+const AVAILABLE = new Set([0, 101, 102, 201, 202, 203, 204, 205, 302, 303, 304, 305, 402, 501, 502, 503, 504, 602, 603, 604, 701, 801, 900, 1100, 1200, 1300, 1500, 1501]);
+const cache = new Map();
+const playing = new Set();
+let muted = localStorage.getItem('tabboz3d-mute') === '1';
+
+const file = n => `../resources/wavs/tabs${String(n).padStart(4, '0')}.wav`;
+
+export function play(n, { volume = 0.8 } = {}) {
+  if (muted || !AVAILABLE.has(n)) return;
+  let a = cache.get(n);
+  if (!a) { a = new Audio(file(n)); a.preload = 'auto'; cache.set(n, a); }
+  try {
+    a.currentTime = 0;
+    a.volume = volume;
+    playing.add(a);
+    a.onended = () => playing.delete(a);
+    a.play().catch(() => {}); // autoplay may be blocked until the first click
+  } catch (e) { /* ignore */ }
+}
+
+export function stopAll() { for (const a of playing) { a.pause(); } playing.clear(); }
+export function isMuted() { return muted; }
+export function setMuted(m) {
+  muted = m;
+  localStorage.setItem('tabboz3d-mute', m ? '1' : '0');
+  if (m) stopAll();
+}
+// warm the cache for short effects so the first play isn't delayed
+export function preload() { for (const n of [302, 303, 304, 305, 602, 603, 801, 504]) if (!cache.has(n)) { const a = new Audio(file(n)); a.preload = 'auto'; cache.set(n, a); } }

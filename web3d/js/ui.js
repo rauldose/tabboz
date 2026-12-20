@@ -1,5 +1,9 @@
 // Tabboz 3D - HTML overlay: HUD, place panels, toasts, splash, "Tabboz News" ticker.
 import * as R from './rules.js';
+import * as Snd from './audio.js';
+
+const ENTRY_SOUND = { tabaccaio: 203, vestiti: 204 }; // played when the shop dialog opened, as in the original
+export function flushSounds() { while (R.sfxQueue.length) Snd.play(R.sfxQueue.shift()); }
 
 const $ = id => document.getElementById(id);
 let hooks = { onChange() {}, onBillboard() {} };
@@ -23,13 +27,19 @@ export async function start(h) {
   });
   $('btn-tipa').onclick = openTipa;
   $('btn-card').onclick = openCard;
+  const mute = $('btn-mute');
+  const showMute = () => { mute.textContent = Snd.isMuted() ? '🔇' : '🔊'; };
+  mute.onclick = () => { Snd.setMuted(!Snd.isMuted()); showMute(); };
+  showMute();
+  addEventListener('keydown', e => { if (e.code === 'KeyM' && $('splash').hidden) { Snd.setMuted(!Snd.isMuted()); showMute(); } });
   await new Promise(resolve => {
     $('start').onclick = () => {
       R.newGame($('name').value.trim() || 'Tabbozzo', $('sex').value, +sel.value);
       R.save(); resolve();
+      Snd.play(0, { volume: 0.6 }); Snd.preload();
       toast(`Benvenut${R.state.sesso === 'F' ? 'a' : 'o'} a Milano, ${R.state.nome}. Sei davanti a casa. Hai ${R.soldi(R.state.soldi)}: non spenderle tutte insieme.`);
     };
-    $('continue').onclick = () => { R.load(); resolve(); toast('Bentornat' + (R.state.sesso === 'F' ? 'a' : 'o') + '. Non e\' cambiato niente.'); };
+    $('continue').onclick = () => { R.load(); resolve(); Snd.preload(); toast('Bentornat' + (R.state.sesso === 'F' ? 'a' : 'o') + '. Non e\' cambiato niente.'); };
   });
   $('splash').hidden = true;
   refreshHUD();
@@ -88,6 +98,7 @@ export function showMessages(msgs) {
     else toast(m.text, m.kind);
   }
   hooks.onChange();
+  flushSounds();
   if (queue.length && $('panel').hidden) openQueued();
 }
 
@@ -101,6 +112,7 @@ function openQueued() {
 // ---------- panels ----------
 export function openPlace(place) {
   current = { kind: 'place', id: place.id };
+  if (ENTRY_SOUND[place.id] && !R.view(R.state, place.id).desc.match(/chius|aprono|aperta/i)) Snd.play(ENTRY_SOUND[place.id]);
   renderPlace([]);
 }
 function openTipa() { current = { kind: 'tipa' }; renderPlace([]); }
@@ -177,6 +189,7 @@ function render(title, desc, actions, results, v = {}) {
     body.append(row);
   }
   hooks.onChange();
+  flushSounds();
 }
 
 function after(results) {

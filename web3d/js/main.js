@@ -1,6 +1,6 @@
 // Tabboz 3D - main loop: renderer, input, camera, day/night, door triggers.
 import * as THREE from '../vendor/three.module.js';
-import { buildWorld, makePerson, makeScooter, makeNPCs, updateNPCs, animateWalk, blocked, setPersonColors } from './world.js';
+import { buildWorld, makePerson, makeScooter, makeNPCs, updateNPCs, posePerson, blocked, setOutfit, setScooterModel, spinWheels } from './world.js';
 import * as R from './rules.js';
 import * as UI from './ui.js';
 
@@ -9,6 +9,8 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xb0c4de, 60, 180);
@@ -71,7 +73,7 @@ player.rotation.y = camYaw + Math.PI;
 canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, yaw: camYaw }; });
 addEventListener('pointermove', e => { if (drag) camYaw = drag.yaw - (e.clientX - drag.x) * 0.008; });
 addEventListener('pointerup', () => { drag = null; });
-canvas.addEventListener('wheel', e => { camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.02, 8, 40); }, { passive: true });
+canvas.addEventListener('wheel', e => { camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.02, 6, 40); }, { passive: true });
 
 // ---------- game hooks ----------
 let riding = false;
@@ -86,6 +88,7 @@ function toggleScooter() {
   }
   riding = !riding;
   scooter.visible = riding;
+  applyLook();
   UI.toast(riding ? `In sella al ${s.scooter.nome}. Brum brum.` : 'Parcheggi lo scooter (sul marciapiede, ovviamente).');
 }
 
@@ -98,7 +101,8 @@ function tryEnter() {
 
 function applyLook() {
   const look = R.lookColors(R.state);
-  setPersonColors(player, look);
+  setOutfit(player, look);
+  if (R.state.scooter) setScooterModel(scooter, R.state.scooter);
 }
 
 await UI.start({
@@ -164,13 +168,16 @@ function frame() {
     }
   }
   if (riding) {
-    scooter.position.copy(player.position);
-    scooter.rotation.y = player.rotation.y;
-    player.position.y = 0.6;
-    animateWalk(player, 0, 0);
+    // the seat sits behind the scooter's centre: push the scooter forward under the rider
+    const fy = player.rotation.y;
+    scooter.position.set(player.position.x + Math.sin(fy) * 0.6, 0, player.position.z + Math.cos(fy) * 0.6);
+    scooter.rotation.y = fy;
+    if (len > 0.1) spinWheels(scooter, speed * dt);
+    player.position.y = R.lookColors(R.state).buffalo ? -0.25 : 0;
+    posePerson(player, t, 0, 'ride');
   } else {
     player.position.y = 0;
-    animateWalk(player, t, len > 0.1 ? 1 : 0);
+    posePerson(player, t, len > 0.1 ? (keys.has('ShiftLeft') ? 1.3 : 1) : 0);
   }
 
   updateNPCs(npcs, dt, t, world.colliders);
@@ -194,12 +201,8 @@ function frame() {
   if (hour > 17 && hour < 20) sky.lerp(new THREE.Color(0xff8a50), 0.35 * (1 - Math.abs(hour - 18.5) / 1.5));
   scene.background = sky; scene.fog.color.copy(sky);
   const night = daylight < 0.25;
-  for (const l of world.lamps) { l.light.intensity = night ? 40 : 0; l.head.material.emissive.setHex(night ? 0xffe08a : 0); }
-  for (const d of world.doors) {
-    const p = d.place;
-    p.windowMat.emissive.setHex(night ? 0x665522 : 0);
-    if (p.glow) p.glow.intensity = night ? 60 + Math.sin(t * 8) * 30 : 0;
-  }
+  world.update(t, night);
+  scooter.userData.lampMat.emissive.setHex(night && riding ? 0xffffcc : 0);
 
   // follow camera
   // shorten the boom if a building is in the way
@@ -219,4 +222,4 @@ function frame() {
 requestAnimationFrame(frame);
 
 // debug handle for testing from the console
-window.tabboz = { R, player, world };
+window.tabboz = { R, player, world, scene, renderer, cam: (yaw, dist) => { camYaw = yaw; camDist = dist; } };

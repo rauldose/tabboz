@@ -38,6 +38,10 @@ export function soldi(n) {
 
 const msg = (text, kind = 'info', extra = {}) => ({ text, kind, ...extra });
 
+// Original sound effects (resources/wavs/tabsNNNN.wav), same numbers as TabbozPlaySound() in the C code.
+export const sfxQueue = [];
+const sfx = n => { sfxQueue.push(n); };
+
 export const WEEKDAYS = ["Lunedi'", "Martedi'", "Mercoledi'", "Giovedi'", "Venerdi'", 'Sabato', 'Domenica'];
 export const MONTHS = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 export const MATERIE = ['Agraria', 'Fisica', "Attivita' culturali", "Attivita' matematiche", 'Scienze industriali', 'Elettrochimica', 'Petrolchimica', 'Filosofia aziendale', 'Metallurgia'];
@@ -225,6 +229,9 @@ export function lookColors(s) {
     pants: s.pantaloni === 19 ? 0xc62828 : COLORS.pantaloni[s.pantaloni],
     shoes: COLORS.scarpe[s.scarpe],
     skin,
+    buffalo: s.scarpe === 2 || s.scarpe === 7, // Buffalo platforms
+    tuta: s.pantaloni === 2,                   // tracksuit stripes
+    santa,
   };
 }
 
@@ -316,7 +323,7 @@ function nuovoGiorno(s) {
     const i = rnd((s.rapporti + s.fortuna + s.fama) * 3 + 1) + 1;
     if (i < 11) {
       const who = s.nomeTipa;
-      s.rapporti = 0; s.figTipa = 0;
+      s.rapporti = 0; s.figTipa = 0; sfx(603);
       out.push(msg(`${who}: "${str((M(s) ? 1040 : 1340) + i, 'Ti lascio.')}"`, 'bad', { title: `${who} ti ha lasciat${ao(s)}` }));
       addRep(s, -(11 - i));
       news(s, `${s.nome} mollat${ao(s)} da ${who}: il quartiere ride`);
@@ -324,17 +331,17 @@ function nuovoGiorno(s) {
   }
   if (s.impegno > 3 && rnd(7) - 3 > 0) s.impegno--;
   if (s.ditta > 0 && rnd(s.impegno * 2 + s.fortuna * 3) < 2) {
-    s.impegno = s.gdl = s.stipendio = 0; s.ditta = 0;
+    s.impegno = s.gdl = s.stipendio = 0; s.ditta = 0; sfx(504);
     out.push(msg(`Un bel giorno ti svegli e scopri di essere stat${ao(s)} licenziat${ao(s)}.`, 'bad'));
   }
   if (s.wday === 6) {
     const st = studio(s);
     if (st >= 45) {
       s.soldi += s.paghetta;
-      if (st >= 80) { s.soldi += s.paghetta; out.push(msg(`Visto che vai bene a scuola, paghetta doppia: ${soldi(s.paghetta * 2)}!`, 'good')); }
+      if (st >= 80) { s.soldi += s.paghetta; sfx(1100); out.push(msg(`Visto che vai bene a scuola, paghetta doppia: ${soldi(s.paghetta * 2)}!`, 'good')); }
       else out.push(msg(`Arriva la paghetta settimanale: ${soldi(s.paghetta)}.`, 'good'));
     } else {
-      const p = Math.floor(s.paghetta / 2); s.soldi += p;
+      const p = Math.floor(s.paghetta / 2); s.soldi += p; sfx(1200);
       out.push(msg(`Visto che vai male a scuola, ricevi solo meta' paghetta: ${soldi(p)}.`, 'bad'));
     }
   }
@@ -484,7 +491,7 @@ const VIEWS = {
         if (s.attesa === 0) { s.soldi += 10; s.attesa = 5; return msg(`Ti danno ${soldi(10)}. E un sospiro.`, 'good'); }
         return msg('"Te li abbiamo dati pochi giorni fa! Credi che i soldi crescano sugli alberi?"', 'bad');
       }),
-      A("Papa', mi dai 100.000 lire?", 0.5, () => msg('"Non pensarci neanche lontanamente..."', 'bad')),
+      A("Papa', mi dai 100.000 lire?", 0.5, () => { sfx(801); return msg('"Non pensarci neanche lontanamente..."', 'bad'); }),
       A('Dormi', 0, () => {
         const h = s.ora;
         const sleep = h < 7 ? 7.5 - h : 24 - h + 7.5;
@@ -527,8 +534,10 @@ const VIEWS = {
           if (prezzo > s.soldi) r.push(nomoney(s, 'DISCO'));
           else if (M(s) && s.fama < d.minFama) {
             if (s.rep > 2) s.rep--; if (s.fama > 2) s.fama--;
+            sfx(302);
             r.push(msg('Il buttafuori: "Conciato cosi\' qui non puo\' entrare." Figosita\' e reputazione -1.', 'bad'));
           } else {
+            sfx(303 + rnd(3));
             s.soldi -= prezzo; addFama(s, d.fama); addRep(s, d.rep);
             r.push(msg(`Balli fino alle 4 al ${d.nome}. Figosita' +${d.fama}, reputazione +${d.rep}.\nOra hai le orecchie che fischiano.`, 'good'));
             news(s, `Serata al ${d.nome}: avvistat${ao(s)} ${s.nome} che balla da sol${ao(s)}`);
@@ -565,7 +574,7 @@ const VIEWS = {
         const ok = M(s) ? (s.rep >= 30 || rnd(10) < 1) : (s.fama >= 50 || rnd(10) < 2);
         const r = [];
         if (ok) { s.voti[m] = Math.min(10, s.voti[m] + 2); r.push(msg(`Il prof di ${MATERIE[m]} ${M(s) ? 'impallidisce' : 'arrossisce'}. Voto +2.`, 'good')); }
-        else { if (s.rep > 3) s.rep -= 2; if (s.voti[m] > 2) s.voti[m]--; r.push(msg(`Il prof di ${MATERIE[m]} ${M(s) ? 'ti ride in faccia' : 'ti ignora'} e ti mette una nota. Voto -1, reputazione -2.`, 'bad')); }
+        else { sfx(402); if (s.rep > 3) s.rep -= 2; if (s.voti[m] > 2) s.voti[m]--; r.push(msg(`Il prof di ${MATERIE[m]} ${M(s) ? 'ti ride in faccia' : 'ti ignora'} e ti mette una nota. Voto -1, reputazione -2.`, 'bad')); }
         r.push(...passTime(s, 1));
         return r;
       }) }] },
@@ -576,9 +585,9 @@ const VIEWS = {
     const acts = [];
     if (!s.ditta) acts.push({ label: 'Cerca lavoro', hint: '2 h', run: () => cercaLavoro(s) });
     else acts.push(
-      A('Lavora', 8, () => { if (s.impegno < 85) s.impegno++; return msg(['Otto ore di catena di montaggio. Senti di aver dato un senso alla tua vita. No, non e\' vero.', 'Lavori. Il capo passa e non dice niente: e\' un complimento.', 'Timbri, lavori, ritimbri. Il ciclo della vita.'][rnd(3)]); }),
-      A('Fai il leccaculo', 1, () => { if (s.rep > 20) s.rep--; if (s.impegno < 99) s.impegno++; return msg('Porti il caffe\' al capo e ridi alle sue battute. Impegno +1, reputazione -1.'); }),
-      A('Sciopera', 4, () => { if (s.rep < 85) addRep(s, 10); if (s.impegno > 19) s.impegno -= 15; return msg('Sciopero! Fischietti, striscioni, panini. Reputazione +10, impegno -15.', 'good'); }),
+      A('Lavora', 8, () => { sfx(501); if (s.impegno < 85) s.impegno++; return msg(['Otto ore di catena di montaggio. Senti di aver dato un senso alla tua vita. No, non e\' vero.', 'Lavori. Il capo passa e non dice niente: e\' un complimento.', 'Timbri, lavori, ritimbri. Il ciclo della vita.'][rnd(3)]); }),
+      A('Fai il leccaculo', 1, () => { sfx(503); if (s.rep > 20) s.rep--; if (s.impegno < 99) s.impegno++; return msg('Porti il caffe\' al capo e ridi alle sue battute. Impegno +1, reputazione -1.'); }),
+      A('Sciopera', 4, () => { sfx(502); if (s.rep < 85) addRep(s, 10); if (s.impegno > 19) s.impegno -= 15; return msg('Sciopero! Fischietti, striscioni, panini. Reputazione +10, impegno -15.', 'good'); }),
       A('Chiedi un aumento', 1, () => {
         if (s.impegno <= 90) return msg('"SCORDATELO." (Serve impegno sopra 90.)', 'bad');
         if (s.fortuna + 10 > rnd(50)) { s.stipendio += 100; s.impegno -= 30; return msg(`Aumento concesso: stipendio ${soldi(s.stipendio)}. Ma ora ti guardano tutti male.`, 'good'); }
@@ -601,7 +610,7 @@ const VIEWS = {
     const santa = s.mese === 12 && s.giorno >= 15 && s.giorno <= 24 && s.giubbotto !== 19;
     const acts = VESTITI.map(v => A(`${v.shop}: ${v.nome}`, 1, () => {
       if (v.prezzo > s.soldi) return nomoney(s, 'VESTITI');
-      s.soldi -= v.prezzo; s[v.slot] = v.v; addFama(s, v.fama);
+      if (v.slot === 'scarpe') sfx(205); s.soldi -= v.prezzo; s[v.slot] = v.v; addFama(s, v.fama);
       return msg(`Compri ${v.nome}. Figosita' +${v.fama}. Ti senti un figo. Sei un figo? Non ancora.`, 'good');
     }, `${soldi(v.prezzo)} · +${v.fama} fig.${s[v.slot] === v.v ? ' · INDOSSATO' : ''}`));
     if (santa) acts.unshift(A('Vestito da Babbo Natale', 0, () => {
@@ -625,7 +634,7 @@ const VIEWS = {
   palestra: s => {
     const tan = ['Non abbronzat' + ao(s), 'Lieve', 'Media', 'Pesante', 'Carbonizzat' + ao(s)][s.testa];
     const acts = [];
-    if (s.palestra) acts.push(A('Vai in palestra', 2, () => {
+    if (s.palestra) acts.push(A('Vai in palestra', 2, () => { sfx(201);
       if (s.fama < 82) s.fama++;
       const i = rnd(29 + Math.floor(s.fortuna / 2));
       if (i <= 9) { if (s.rep > 10) s.rep -= 4; return msg(str(1100 + i) + ' Reputazione -4.', 'bad'); }
@@ -643,7 +652,7 @@ const VIEWS = {
     }
     acts.push(A('Lampada abbronzante', 0.5, () => {
       if (s.soldi < 14) return nomoney(s, 'PALESTRA');
-      s.soldi -= 14;
+      s.soldi -= 14; sfx(202);
       if (s.testa < 3) { s.testa++; let d = (s.fama < 20) + (s.fama < 45) + (s.fama < 96); addFama(s, d); return msg(`Esci piu' abbronzat${ao(s)}. Figosita' +${d}.`, 'good'); }
       s.testa = 4; if (s.fama > 8) s.fama -= 8; if (s.rep > 5) s.rep -= 5;
       return msg(`Sei carbonizzat${ao(s)}. La gente ti scambia per un tizzone. Figosita' -8, reputazione -5.`, 'bad');
@@ -668,6 +677,7 @@ const VIEWS = {
       if (sim.tipo === 'Ricarica' && (!s.sim || s.sim.op !== sim.op)) return msg("Che te ne fai di una ricarica se non hai la SIM di quell'operatore?", 'bad');
       if (sim.prezzo > s.soldi) return nomoney(s, 'TEL');
       s.soldi -= sim.prezzo;
+      if (s.cell) sfx(602);
       if (sim.tipo === 'Abbonamento') s.sim = { op: sim.op, credito: sim.credito }; else s.sim.credito += sim.credito;
       return msg(`Fatto. Credito ${sim.op}: ${s.sim.credito}.`, 'good');
     }, soldi(sim.prezzo)));
@@ -698,11 +708,11 @@ const VIEWS = {
         const cost = Math.floor(sc.prezzo / 100) * (100 - sc.stato) + 10;
         acts.push(A('Ripara lo scooter', 1, () => {
           if (cost > s.soldi) return nomoney(s, 'SCOOTER');
-          s.soldi -= cost; sc.stato = 100; calcSpeed(sc);
+          sfx(102); s.soldi -= cost; sc.stato = 100; calcSpeed(sc);
           return msg('Il meccanico ripara lo scooter. Dice che "faceva un rumore strano". Fa sempre un rumore strano.', 'good');
         }, soldi(cost)));
       }
-      acts.push({ label: 'Trucca lo scooter...', hint: '', run: () => [{ view: truccaView(s) }] });
+      acts.push({ label: 'Trucca lo scooter...', hint: '', run: () => { sfx(101); return [{ view: truccaView(s) }]; } });
       acts.push(A('Vendi lo scooter', 0.25, () => {
         const base = sc.attivita === 1 || sc.attivita === 4 ? sc.stato - 10 - rnd(10) : sc.stato - 50 - rnd(10);
         const offer = Math.max(50, Math.floor(sc.prezzo / 100) * base);
@@ -747,6 +757,7 @@ function pickMateria(s, verb, fn) {
 function gara(s) {
   const sc = s.scooter;
   if (!sc || sc.stato <= 0 || sc.attivita !== 1) return msg('Senza uno scooter funzionante puoi gareggiare solo a piedi. Ti ridono dietro.', 'bad');
+  sfx(701);
   const opp = SCOOTERS[rnd(6)];
   const oppSpeed = SPEED_T[opp.carb][opp.cc] + opp.marmitta * 5 + opp.filtro * 5;
   const lose = () => { if (s.rep > 80) s.rep -= 3; if (s.rep > 10) s.rep -= 2; };
@@ -794,7 +805,7 @@ export function tipaView(s) {
       A('Telefona', 0.5, () => {
         const credit = s.cell && s.sim && s.sim.credito >= 2;
         if (!credit && s.soldi <= 5) return msg('Non hai credito ne\' soldi, e se usi ancora il telefono di casa tuo padre arriva con l\'ascia.', 'bad');
-        if (credit) s.sim.credito -= 2; else s.soldi -= 5;
+        sfx(602); if (credit) s.sim.credito -= 2; else s.soldi -= 5;
         if (s.rapporti <= 60) s.rapporti++;
         return msg(`Passi mezz'ora al telefono con ${s.nomeTipa} a dire "no, attacca tu".`, 'good');
       }),
@@ -809,7 +820,7 @@ export function tipaView(s) {
       }, `3 h · ${soldi(15)}`),
       A(`Lascia ${s.nomeTipa}`, 0.5, () => ({ ...msg(`Vuoi davvero lasciare ${s.nomeTipa}?`), choices: [
         { label: 'Si, la mollo', run: () => {
-          s.rapporti = 0;
+          s.rapporti = 0; sfx(603);
           const r = [msg(`"${str(M(s) ? 1341 + rnd(10) : 1041 + rnd(10), 'Addio.')}"\nHai lasciato ${s.nomeTipa}.`)];
           if (M(s) && s.figTipa >= 79) { addRep(s, -8); r.push(msg("Era una figa pazzesca: i tuoi amici ti prendono a scarpate. Reputazione -8.", 'bad')); }
           if (M(s) && s.figTipa <= 40) { addRep(s, 4); r.push(msg('Ti sei liberato di un cesso. I tuoi amici approvano. Reputazione +4.', 'good')); }
