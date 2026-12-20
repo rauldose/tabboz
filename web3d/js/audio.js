@@ -57,3 +57,10 @@ export function thud(heavy = false) {
     src.connect(f).connect(g).connect(ctx.destination); src.start();
   } catch (e) { /* no audio */ }
 }
+
+// shared WebAudio context (the disco synthesizes its own music on it)
+export function audioCtx() {
+  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  return ctx;
+}

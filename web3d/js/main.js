@@ -7,6 +7,7 @@ import * as Snd from './audio.js';
 import { createRace } from './race.js';
 import { createFight } from './fight.js';
 import { createDate } from './date.js';
+import { createDance } from './dance.js';
 
 const canvas = document.getElementById('scene');
 // phones and tablets get a lighter setup: smaller shadow map, capped resolution, fewer NPCs
@@ -49,6 +50,7 @@ scene.add(scooter);
 const keys = new Set();
 addEventListener('keydown', e => {
   if (UI.isPanelOpen()) { if (e.code === 'Escape') UI.closePanel(); return; }
+  if (dance) { e.preventDefault(); dance.key(e.code); return; }
   if (date) { date.key(e.code); return; }
   if (fight) { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); fight.mash(); } return; }
   keys.add(e.code);
@@ -108,7 +110,7 @@ canvas.addEventListener('wheel', e => { camDist = THREE.MathUtils.clamp(camDist 
 
 // ---------- game hooks ----------
 let riding = false;
-let race = null, fight = null, date = null;
+let race = null, fight = null, date = null, dance = null;
 const fightEl = document.getElementById('fight');
 const fightFill = document.getElementById('fight-fill');
 const raceEl = document.getElementById('race');
@@ -151,7 +153,20 @@ await UI.start({
   onRace: startRace,
   onFight: startFight,
   onDate: startDate,
+  onDance: startDance,
 });
+
+// the disco: a rhythm game in its own 3D club, music synthesized live
+function startDance(info) {
+  if (race || fight || date || dance) return;
+  if (riding) { riding = false; scooter.visible = false; }
+  keys.clear();
+  dance = createDance({
+    info, look: R.lookColors(R.state), playerSex: R.state.sesso === 'F' ? 'F' : 'M',
+    audio: Snd.audioCtx(), muted: Snd.isMuted(),
+    onEnd: res => { dance = null; UI.showMessages(R.finishDance(R.state, info, res)); },
+  });
+}
 
 // the date happens in its own little 3D pizzeria; the city waits (and the clock stops)
 function startDate(info) {
@@ -257,6 +272,7 @@ function resize() {
   camera.fov = w < h ? 72 : 55; // portrait phones: see more than a slice of the street
   camera.updateProjectionMatrix();
   date?.resize(w, h);
+  dance?.resize(w, h);
 }
 addEventListener('resize', resize);
 resize();
@@ -278,9 +294,9 @@ function frame() {
   const dt = Math.min(raw, 0.05);
   t += dt;
   if (raw < 0.5) adaptResolution(raw); // ignore pauses (background tab)
-  if (date) {
-    const d = date; d.update(dt);
-    if (date) renderer.render(d.scene, d.camera);
+  if (dance || date) {
+    const d = dance || date; d.update(dt);
+    if (dance || date) renderer.render(d.scene, d.camera);
     requestAnimationFrame(frame);
     return;
   }
@@ -400,7 +416,7 @@ function raceFrame(dt) {
 }
 
 // debug handle for testing from the console
-window.tabboz = { R, player, world, scene, renderer, startRace, startFight, startDate, getDate: () => date, quality: () => ({ MOBILE, pixelRatio }), getRace: () => race, getFight: () => fight, cam: (yaw, dist) => { camYaw = yaw; camDist = dist; } };
+window.tabboz = { R, player, world, scene, renderer, startRace, startFight, startDate, getDate: () => date, startDance, getDance: () => dance, quality: () => ({ MOBILE, pixelRatio }), getRace: () => race, getFight: () => fight, cam: (yaw, dist) => { camYaw = yaw; camDist = dist; } };
 
 // on phones, go fullscreen when the game starts (browser chrome eats a lot of a small screen)
 if (MOBILE) for (const id of ['start', 'continue']) document.getElementById(id)?.addEventListener('click', () => {

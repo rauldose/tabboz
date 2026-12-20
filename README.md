@@ -76,4 +76,6 @@ Controls: WASD/arrows to move, Shift to run, E to enter, F for the scooter, T fo
 
 "Esci con…" from your partner's window (T) is now a date in a 3D pizzeria: answer five questions against the clock (the right answer to the taste questions changes every time, naturally), deal with an interruption, then decide who pays. It ends with a kiss, a peck, polite boredom or a slap.
 
+Entering a disco starts a rhythm game: arrows fall down four lanes over a 3D club (light-up floor, mirror ball, lasers, a crowd that dances harder the better you do) to "Tunz Tunz (Extended Mix)" by DJ Zarro, synthesized live because the original had no music. Arrow keys or D F J K, or tap the lanes. Your grade (S to F) scales the fama and reputation the night gives you, and an S while single may get you a phone number.
+
 Random street brawls (the original's "rissa" event) now play as a short cutscene. You can mash SPACE (or tap) to defend yourself. It doesn't help, exactly as in 1998.

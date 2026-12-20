@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Tabboz Simulator 3D</title>
 <link rel="icon" href="../resources/icons/1.ico">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <!-- cache-busting: bump v= on every release so browsers never mix old and new modules -->
-<script type="importmap">{"imports": {"./js/main.js": "./js/main.js?v=9", "./js/ui.js": "./js/ui.js?v=9", "./js/rules.js": "./js/rules.js?v=9", "./js/world.js": "./js/world.js?v=9", "./js/audio.js": "./js/audio.js?v=9", "./js/race.js": "./js/race.js?v=9", "./js/fight.js": "./js/fight.js?v=9", "./js/date.js": "./js/date.js?v=9"}}</script>
+<script type="importmap">{"imports": {"./js/main.js": "./js/main.js?v=10", "./js/ui.js": "./js/ui.js?v=10", "./js/rules.js": "./js/rules.js?v=10", "./js/world.js": "./js/world.js?v=10", "./js/audio.js": "./js/audio.js?v=10", "./js/race.js": "./js/race.js?v=10", "./js/fight.js": "./js/fight.js?v=10", "./js/date.js": "./js/date.js?v=10", "./js/dance.js": "./js/dance.js?v=10"}}</script>
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -63,6 +63,13 @@
   </div>
 </div>
 
+<div id="dance" hidden>
+  <canvas id="dance-lanes"></canvas>
+  <div id="dance-score"></div>
+  <div id="dance-judge"></div>
+  <div id="dance-help"><span class="kb">Frecce o D F J K · Esc per uscire</span><span class="tap">Tocca le corsie a tempo</span></div>
+</div>
+
 <div id="datebox" class="win" hidden>
   <div class="titlebar"><span id="date-title"></span><span id="date-hearts"></span></div>
   <div id="date-q"></div>
@@ -84,6 +91,6 @@
   setTimeout(function () { if (!window.tabbozReady) fail('timeout (connessione lenta?)'); }, 20000);
 })();
 </script>
-<script type="module" src="js/main.js?v=9"></script>
+<script type="module" src="js/main.js?v=10"></script>
 </body>
 </html>

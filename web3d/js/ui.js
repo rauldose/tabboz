@@ -214,6 +214,8 @@ function after(results) {
   results = results || [];
   const race = results.find(m => m.race);
   if (race) { closePanel(); hooks.onRace?.(race.race); return; }
+  const dance = results.find(m => m.dance);
+  if (dance) { closePanel(); hooks.onDance?.(dance.dance); return; }
   const date = results.find(m => m.date);
   if (date) { closePanel(); hooks.onDate?.(date.date); return; }
   if (results.some(m => m.fight)) { closePanel(); showMessages(results); return; }

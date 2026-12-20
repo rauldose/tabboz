@@ -538,10 +538,9 @@ const VIEWS = {
             sfx(302);
             r.push(msg('Il buttafuori: "Conciato cosi\' qui non puo\' entrare." Figosita\' e reputazione -1.', 'bad'));
           } else {
-            sfx(303 + rnd(3));
-            s.soldi -= prezzo; addFama(s, d.fama); addRep(s, d.rep);
-            r.push(msg(`Balli fino alle 4 al ${d.nome}. Figosita' +${d.fama}, reputazione +${d.rep}.\nOra hai le orecchie che fischiano.`, 'good'));
-            news(s, `Serata al ${d.nome}: avvistat${ao(s)} ${s.nome} che balla da sol${ao(s)}`);
+            // in you go: the night is decided on the dance floor (see finishDance)
+            s.soldi -= prezzo;
+            return [{ text: '', dance: { nome: d.nome, fama: d.fama, rep: d.rep } }];
           }
           r.push(...passTime(s, s.ora >= 22 ? 28 - s.ora : Math.max(0.5, 4 - s.ora)));
           return r;
@@ -888,6 +887,35 @@ export function finishDate(s, result) {
     news(s, `Appuntamento finito male per ${s.nome}: testimoni parlano di "schiaffo udibile da Monza"`);
   }
   out.push(...passTime(s, 3));
+  save();
+  return out;
+}
+
+// ---------- the dance floor ----------
+// result: { grade: S|A|B|C|F, accuracy, maxCombo, abandoned }
+export function finishDance(s, info, res) {
+  const out = [];
+  const G = {
+    S: [1.5, 3, 'Sei il re della pista. Il deejay ti dedica un pezzo. Tre tipe ti chiedono se sei un ballerino di Non e\' la Rai.'],
+    A: [1.2, 1, 'Balli da paura. Qualcuno prova a copiarti i passi, con scarsi risultati.'],
+    B: [1, 0, 'Te la cavi. Nessuno ti nota, che in discoteca e\' quasi un complimento.'],
+    C: [0.5, 0, 'Balli come uno zio al matrimonio della cugina. Almeno ti sei divertit' + ao(s) + '.'],
+    F: [0, -1, 'Ti muovi come un frigorifero in un trasloco. Il buttafuori ti tiene d\'occhio per sicurezza.'],
+  }[res.grade];
+  const fama = res.grade === 'F' ? -2 : Math.round(info.fama * G[0]);
+  const rep = Math.round(info.rep + G[1]);
+  addFama(s, fama); addRep(s, rep);
+  const sign = n => (n >= 0 ? '+' : '') + n;
+  const head = res.abandoned ? `Te ne vai dalla pista a meta' pezzo. ` : '';
+  out.push(msg(`${head}${G[2]}\n\nVoto: ${res.grade} · precisione ${res.accuracy}% · combo massima ${res.maxCombo}\nFigosita' ${sign(fama)}, reputazione ${sign(rep)}.`, res.grade === 'F' || res.grade === 'C' ? 'bad' : 'good', { title: `${info.nome}: ${res.grade === 'S' ? 'serata leggendaria' : 'serata finita'}` }));
+  if (res.grade === 'S' || res.grade === 'A') sfx(303 + rnd(3)); else if (res.grade === 'F') sfx(302);
+  news(s, res.grade === 'S' ? `${info.nome}: ${s.nome} incendia la pista, il deejay chiede l'autografo` : res.grade === 'F' ? `${info.nome}: ${s.nome} balla da sol${ao(s)}, la pista si svuota` : `Serata al ${info.nome}: avvistat${ao(s)} ${s.nome} che balla`);
+  // great dancing and single: someone comes over
+  if (res.grade === 'S' && s.rapporti <= 0 && rnd(2)) {
+    const fig = 50 + rnd(51), nome = str((M(s) ? 200 : 1200) + rnd(20), 'Qualcuno');
+    out.push(...mettitiCon(s, nome, fig, 30 + rnd(15)).map(m => ({ ...m, title: m.title || 'Colpo di fulmine', text: `${nome} (figosita' ${fig}) ti ha vist${ao(s)} ballare e ti lascia il numero di telefono.\n` + m.text })));
+  }
+  out.push(...passTime(s, s.ora >= 22 ? 28 - s.ora : Math.max(0.5, 4 - s.ora)));
   save();
   return out;
 }

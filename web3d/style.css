@@ -133,3 +133,21 @@ body:has(#panel:not([hidden])) #touch, body:has(#splash:not([hidden])) #touch { 
 #date-answers kbd { display: inline-block; background: #000080; color: #fff; padding: 0 5px; margin-right: 6px; font: bold 12px monospace; }
 body.dating #hud, body.dating #touch, body.dating #prompt, body.dating #toasts { display: none !important; }
 @media (pointer: coarse) { #date-answers kbd { display: none; } #date-answers button { min-height: 46px; } }
+
+/* the dance floor overlay: lanes on top of the 3D club */
+#dance { position: fixed; inset: 0; pointer-events: none; }
+#dance-lanes { position: absolute; top: 0; left: 50%; transform: translateX(-50%); pointer-events: auto; touch-action: none; }
+#dance-score { position: absolute; top: 10px; left: 10px; color: #fff; font: 14px Tahoma, sans-serif; text-shadow: 1px 1px 0 #000; background: rgba(0,0,128,.7); padding: 6px 10px; border: 2px solid; border-color: #fff #404040 #404040 #fff; }
+#dance-score b { font-size: 20px; color: #ffe14a; }
+#dance-score .fig { display: inline-block; width: 120px; height: 10px; background: #333; vertical-align: middle; margin-top: 4px; }
+#dance-score .fig i { display: block; height: 100%; background: linear-gradient(90deg, #ff4fa3, #ffe14a); }
+#dance-judge { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font: 900 54px Impact, "Arial Black", sans-serif; -webkit-text-stroke: 2px #000; animation: judgepop .35s ease-out; }
+#dance-judge.p { color: #ffe14a; text-shadow: 0 0 18px #ff4fa3; }
+#dance-judge.g { color: #36e2ff; }
+#dance-judge.m { color: #ccc; font-size: 34px; }
+@keyframes judgepop { from { transform: scale(1.6); opacity: .2; } to { transform: scale(1); opacity: 1; } }
+@media (min-width: 900px) { #dance-lanes { left: auto; right: 6%; transform: none; } #dance-judge { left: auto; right: 6%; width: 360px; } }
+#dance-help { position: absolute; bottom: 30px; right: 10px; color: #fff; font-size: 12px; text-shadow: 1px 1px 0 #000; }
+#dance-help .tap { display: none; }
+@media (pointer: coarse) { #dance-help .kb { display: none; } #dance-help .tap { display: inline; } }
+body.dancing #hud, body.dancing #touch, body.dancing #prompt, body.dancing #toasts { display: none !important; }
