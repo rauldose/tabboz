@@ -49,3 +49,21 @@ make format
 ## ⚖️ LICENSE
 
 [![GPL 3](https://www.gnu.org/graphics/gplv3-or-later.png)](https://www.gnu.org/licenses/gpl-3.0.en.html)
+
+## 🕶️ Tabboz Simulator 3D (web3d/)
+
+An experimental 3D version: walk around a low-poly Milan suburb and walk into Casa, Scuola, Bar Sport, the discos, the job office, the shops, the gym, the phone shop and the scooter dealer. No build step: it's plain ES modules on top of a vendored [three.js](https://threejs.org/).
+
+```shell
+python3 -m http.server   # from the repository root
+# open http://localhost:8000/web3d/
+```
+
+- `web3d/js/rules.js`: the game rules, ported from the C sources (prices, formulas, events, texts from `resources/strings/strings.json`). No DOM and no three.js.
+- `web3d/js/world.js`: the procedural 3D town, characters, scooter and NPCs.
+- `web3d/js/ui.js` / `main.js`: the Win95-style HUD and panels, input, camera and the day/night cycle.
+- `web3d/data/lavoro.json`: job quizzes and ads extracted from `resources/dialogs/dialogs.rc`.
+
+Differences from the original: time is a real clock (activities cost hours, and daily events run at midnight), and a few original bugs are fixed (see the header of `rules.js`).
+
+Controls: WASD/arrows to move, Shift to run, E to enter, F for the scooter, T for your partner, I for your ID card, drag to rotate the camera. On touch screens there's a virtual joystick.

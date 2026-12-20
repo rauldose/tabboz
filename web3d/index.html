@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tabboz Simulator 3D</title>
+<link rel="icon" href="../resources/icons/1.ico">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="hud">
+  <div id="date"></div>
+  <div id="stats"></div>
+  <div id="hud-buttons"><button id="btn-tipa" title="T">💕 Tipa [T]</button> <button id="btn-card" title="I">🪪 Documenti [I]</button></div>
+</div>
+
+<div id="ticker"><span id="ticker-text"></span></div>
+
+<div id="prompt" hidden></div>
+
+<div id="toasts"></div>
+
+<div id="panel" hidden>
+  <div class="win">
+    <div class="titlebar"><span id="panel-title"></span><button id="panel-close" title="Chiudi">×</button></div>
+    <div id="panel-body"></div>
+  </div>
+</div>
+
+<div id="touch">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="touch-buttons">
+    <button id="btn-scooter">🛵</button>
+    <button id="btn-enter">ENTRA</button>
+  </div>
+</div>
+
+<div id="splash">
+  <div class="win">
+    <div class="titlebar"><span>Tabboz Simulator 3D</span></div>
+    <div class="splash-body">
+      <h1>TABBOZ SIMULATOR <em>3D</em></h1>
+      <p class="sub">Ora con una dimensione in più. La terza. Quella che mancava al tuo spessore culturale.</p>
+      <label>Come ti chiami? <input id="name" maxlength="20" value="Tabbozzo"></label>
+      <label>Sei <select id="sex"><option value="M">un tabbozzo</option><option value="F">una tabbozza</option></select></label>
+      <label>Difficolta' <select id="difficulty"></select></label>
+      <button id="start">INIZIA (cioè, tipo, vai)</button>
+      <button id="continue" hidden>CONTINUA PARTITA</button>
+      <p class="keys">WASD / frecce: cammina · Shift: corri · E: entra · F: scooter · T: tipa · I: documenti · trascina: ruota la visuale</p>
+      <p class="credits">Basato su Tabboz Simulator © 1997-2000 Andrea Bonomi, Emanuele Caccialanza, Daniele Gazzarri — GPL v3</p>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

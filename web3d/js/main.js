@@ -1,0 +1,222 @@
+// Tabboz 3D - main loop: renderer, input, camera, day/night, door triggers.
+import * as THREE from '../vendor/three.module.js';
+import { buildWorld, makePerson, makeScooter, makeNPCs, updateNPCs, animateWalk, blocked, setPersonColors } from './world.js';
+import * as R from './rules.js';
+import * as UI from './ui.js';
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xb0c4de, 60, 180);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+
+const hemi = new THREE.HemisphereLight(0xddeeff, 0x445533, 0.9);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 250 });
+scene.add(sun, sun.target);
+
+const world = buildWorld(scene);
+const npcs = makeNPCs(scene, 12);
+const player = makePerson();
+const casaDoor = world.doors.find(d => d.place.id === 'casa');
+player.position.set(casaDoor.x, 0, casaDoor.z);
+scene.add(player);
+const scooter = makeScooter();
+scooter.visible = false;
+scene.add(scooter);
+
+// ---------- input ----------
+const keys = new Set();
+addEventListener('keydown', e => {
+  if (UI.isPanelOpen()) { if (e.code === 'Escape') UI.closePanel(); return; }
+  keys.add(e.code);
+  if (e.code === 'KeyE' || e.code === 'Enter') tryEnter();
+  if (e.code === 'KeyF') toggleScooter();
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+// touch joystick
+const joy = { active: false, x: 0, y: 0, id: null, ox: 0, oy: 0 };
+const stick = document.getElementById('stick');
+const knob = document.getElementById('knob');
+stick.addEventListener('pointerdown', e => {
+  joy.active = true; joy.id = e.pointerId;
+  const r = stick.getBoundingClientRect(); joy.ox = r.left + r.width / 2; joy.oy = r.top + r.height / 2;
+  stick.setPointerCapture(e.pointerId); moveJoy(e);
+});
+stick.addEventListener('pointermove', e => { if (joy.active && e.pointerId === joy.id) moveJoy(e); });
+const endJoy = () => { joy.active = false; joy.x = joy.y = 0; knob.style.transform = ''; };
+stick.addEventListener('pointerup', endJoy);
+stick.addEventListener('pointercancel', endJoy);
+function moveJoy(e) {
+  let dx = (e.clientX - joy.ox) / 50, dy = (e.clientY - joy.oy) / 50;
+  const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+  joy.x = dx; joy.y = dy;
+  knob.style.transform = `translate(${dx * 35}px, ${dy * 35}px)`;
+}
+document.getElementById('btn-enter').addEventListener('click', tryEnter);
+document.getElementById('btn-scooter').addEventListener('click', toggleScooter);
+
+// camera orbit by dragging on the canvas
+let camYaw = Math.atan2(casaDoor.x - casaDoor.place.x, casaDoor.z - casaDoor.place.z), camDist = 16, drag = null;
+player.rotation.y = camYaw + Math.PI;
+canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, yaw: camYaw }; });
+addEventListener('pointermove', e => { if (drag) camYaw = drag.yaw - (e.clientX - drag.x) * 0.008; });
+addEventListener('pointerup', () => { drag = null; });
+canvas.addEventListener('wheel', e => { camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.02, 8, 40); }, { passive: true });
+
+// ---------- game hooks ----------
+let riding = false;
+let nearDoor = null;
+
+function toggleScooter() {
+  const s = R.state;
+  if (!riding && !R.hasScooter(s)) { UI.toast('Non hai lo scooter. Vai a piedi, sfigato.'); return; }
+  if (!riding) {
+    const why = R.cannotRide(s);
+    if (why) { UI.toast(why); return; }
+  }
+  riding = !riding;
+  scooter.visible = riding;
+  UI.toast(riding ? `In sella al ${s.scooter.nome}. Brum brum.` : 'Parcheggi lo scooter (sul marciapiede, ovviamente).');
+}
+
+function tryEnter() {
+  if (!nearDoor || UI.isPanelOpen()) return;
+  if (riding) toggleScooter();
+  keys.clear();
+  UI.openPlace(nearDoor.place);
+}
+
+function applyLook() {
+  const look = R.lookColors(R.state);
+  setPersonColors(player, look);
+}
+
+await UI.start({
+  onChange: () => {
+    applyLook();
+    if (riding && !R.hasScooter(R.state)) { riding = false; scooter.visible = false; }
+  },
+  onBillboard: txt => world.setBillboard(txt),
+});
+applyLook();
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+let t = 0;
+const tmp = new THREE.Vector3();
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  t += dt;
+
+  // game clock runs only while walking around (not inside shops)
+  if (!UI.isPanelOpen()) {
+    const msgs = R.tickClock(R.state, dt);
+    if (msgs.length) UI.showMessages(msgs);
+  }
+
+  // movement relative to camera
+  let ix = 0, iz = 0;
+  if (!UI.isPanelOpen()) {
+    if (keys.has('KeyW') || keys.has('ArrowUp')) iz -= 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) iz += 1;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
+    ix += joy.x; iz += joy.y;
+  }
+  const len = Math.hypot(ix, iz);
+  const speed = riding ? R.scooterSpeed(R.state) : (keys.has('ShiftLeft') ? 9 : 6);
+  if (len > 0.1) {
+    ix /= Math.max(1, len); iz /= Math.max(1, len);
+    // camera forward on XZ
+    const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+    const rx = -fz, rz = fx;
+    const mx = (rx * ix - fx * iz) * speed * dt;
+    const mz = (rz * ix - fz * iz) * speed * dt;
+    const p = player.position;
+    if (!blocked(p.x + mx, p.z, world.colliders, 0.6)) p.x += mx;
+    if (!blocked(p.x, p.z + mz, world.colliders, 0.6)) p.z += mz;
+    const target = Math.atan2(mx, mz);
+    let dr = target - player.rotation.y;
+    dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+    player.rotation.y += dr * Math.min(1, dt * 12);
+    if (riding) {
+      const out = R.rideDistance(R.state, Math.hypot(mx, mz));
+      if (out) { UI.toast(out, 'bad'); riding = false; scooter.visible = false; }
+    }
+  }
+  if (riding) {
+    scooter.position.copy(player.position);
+    scooter.rotation.y = player.rotation.y;
+    player.position.y = 0.6;
+    animateWalk(player, 0, 0);
+  } else {
+    player.position.y = 0;
+    animateWalk(player, t, len > 0.1 ? 1 : 0);
+  }
+
+  updateNPCs(npcs, dt, t, world.colliders);
+
+  // doors
+  nearDoor = null;
+  for (const d of world.doors) {
+    if (Math.hypot(d.x - player.position.x, d.z - player.position.z) < d.radius) { nearDoor = d; break; }
+  }
+  UI.setPrompt(nearDoor && !UI.isPanelOpen() ? nearDoor.place : null);
+
+  // day / night from the game clock
+  const hour = R.state.ora; // 0..24 float
+  const daylight = THREE.MathUtils.clamp(Math.sin(((hour - 6) / 14) * Math.PI), 0, 1);
+  const sunAng = ((hour - 6) / 12) * Math.PI;
+  sun.position.set(player.position.x + Math.cos(sunAng) * 80, 10 + Math.sin(sunAng) * 90, player.position.z + 30);
+  sun.target.position.copy(player.position);
+  sun.intensity = 0.15 + daylight * 1.5;
+  hemi.intensity = 0.25 + daylight * 0.7;
+  const sky = new THREE.Color(0x0b1026).lerp(new THREE.Color(0x87b5e8), daylight);
+  if (hour > 17 && hour < 20) sky.lerp(new THREE.Color(0xff8a50), 0.35 * (1 - Math.abs(hour - 18.5) / 1.5));
+  scene.background = sky; scene.fog.color.copy(sky);
+  const night = daylight < 0.25;
+  for (const l of world.lamps) { l.light.intensity = night ? 40 : 0; l.head.material.emissive.setHex(night ? 0xffe08a : 0); }
+  for (const d of world.doors) {
+    const p = d.place;
+    p.windowMat.emissive.setHex(night ? 0x665522 : 0);
+    if (p.glow) p.glow.intensity = night ? 60 + Math.sin(t * 8) * 30 : 0;
+  }
+
+  // follow camera
+  // shorten the boom if a building is in the way
+  let dist = camDist;
+  for (let k = 1; k <= 40; k++) {
+    const f = (k / 40) * camDist;
+    const cx = player.position.x + Math.sin(camYaw) * f, cz = player.position.z + Math.cos(camYaw) * f, cy = 2 + f * 0.6;
+    if (world.colliders.some(c => c.h && cy < c.h && cx > c.minX - 0.8 && cx < c.maxX + 0.8 && cz > c.minZ - 0.8 && cz < c.maxZ + 0.8)) { dist = Math.max(3, f - camDist / 40); break; }
+  }
+  tmp.set(Math.sin(camYaw) * dist, 2 + dist * 0.6, Math.cos(camYaw) * dist).add(player.position);
+  camera.position.lerp(tmp, Math.min(1, dt * 5));
+  camera.lookAt(player.position.x, player.position.y + 2, player.position.z);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// debug handle for testing from the console
+window.tabboz = { R, player, world };

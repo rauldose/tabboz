@@ -1,0 +1,70 @@
+/* Win95-ish chrome over a 3D world: the satire is in the mismatch. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font: 14px "MS Sans Serif", Tahoma, Verdana, sans-serif; color: #000; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+.win { background: #c0c0c0; border: 2px solid; border-color: #fff #404040 #404040 #fff; box-shadow: 1px 1px 0 #000; }
+.titlebar { background: linear-gradient(90deg, #000080, #1084d0); color: #fff; font-weight: bold; padding: 3px 4px 3px 8px; display: flex; justify-content: space-between; align-items: center; }
+.titlebar button { width: 20px; height: 18px; padding: 0; line-height: 14px; font-weight: bold; }
+button { font: inherit; background: #c0c0c0; border: 2px solid; border-color: #fff #404040 #404040 #fff; padding: 4px 10px; cursor: pointer; color: #000; }
+button:active { border-color: #404040 #fff #fff #404040; }
+button:disabled { color: #808080; text-shadow: 1px 1px #fff; cursor: default; }
+input { font: inherit; border: 2px solid; border-color: #404040 #fff #fff #404040; padding: 3px; }
+
+#hud { position: fixed; top: 8px; left: 8px; pointer-events: none; width: 250px; }
+#hud-buttons { pointer-events: auto; display: flex; gap: 4px; }
+#hud-buttons button { flex: 1; font-size: 12px; padding: 3px 4px; }
+#date, #stats { background: rgba(192,192,192,.92); border: 2px solid; border-color: #fff #404040 #404040 #fff; padding: 6px 8px; margin-bottom: 4px; }
+#date { font-weight: bold; }
+.stat { display: grid; grid-template-columns: 92px 1fr 34px; align-items: center; gap: 6px; margin: 2px 0; font-size: 12px; }
+.bar { height: 10px; border: 1px solid; border-color: #404040 #fff #fff #404040; background: #fff; }
+.bar > i { display: block; height: 100%; background: #000080; }
+.money { font-weight: bold; font-size: 15px; margin-bottom: 4px; }
+
+#ticker { position: fixed; bottom: 0; left: 0; right: 0; background: #000080; color: #ff0; font-weight: bold; white-space: nowrap; overflow: hidden; padding: 3px 0; pointer-events: none; }
+#ticker-text { display: inline-block; padding-left: 100%; animation: tick 40s linear infinite; }
+@keyframes tick { to { transform: translateX(-100%); } }
+
+#prompt { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: #ffffe1; border: 1px solid #000; padding: 6px 12px; font-weight: bold; pointer-events: none; }
+
+#toasts { position: fixed; top: 8px; right: 8px; width: min(340px, 60vw); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.toast { background: #ffffe1; border: 1px solid #000; padding: 8px 10px; box-shadow: 2px 2px 0 rgba(0,0,0,.4); animation: pop .2s ease-out; }
+.toast.bad { background: #ffd6d6; }
+.toast.good { background: #d9ffd6; }
+@keyframes pop { from { transform: translateY(-8px); opacity: 0; } }
+
+#panel { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.35); }
+[hidden] { display: none !important; }
+#panel .win { width: min(560px, 94vw); max-height: 86vh; display: flex; flex-direction: column; }
+#panel-body { padding: 12px; overflow: auto; }
+#panel-body .desc { background: #fff; border: 2px solid; border-color: #404040 #fff #fff #404040; padding: 8px; margin-bottom: 10px; white-space: pre-line; font-size: 13px; }
+#panel-body .actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+#panel-body .actions button { text-align: left; }
+#panel-body .actions button small { display: block; color: #333; font-size: 11px; }
+#panel-body .result { margin-top: 10px; background: #ffffe1; border: 1px solid #000; padding: 8px; white-space: pre-line; }
+#panel-body .result.bad { background: #ffd6d6; }
+#panel-body .result.good { background: #d9ffd6; }
+#panel-body h3 { margin: 12px 0 6px; font-size: 13px; }
+#panel-body .back { margin-top: 10px; }
+
+#splash { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(#008080, #004040); }
+#splash .win { width: min(520px, 94vw); }
+.splash-body { padding: 16px; text-align: center; }
+.splash-body h1 { margin: 6px 0; font-family: Impact, "Arial Black", sans-serif; font-size: 40px; letter-spacing: 1px; color: #000080; text-shadow: 2px 2px #fff; }
+.splash-body h1 em { color: #c00; font-style: italic; }
+.splash-body .sub { font-style: italic; }
+.splash-body label { display: block; margin: 14px 0; }
+.splash-body button { margin: 4px; font-weight: bold; }
+.splash-body .keys { font-size: 12px; color: #333; }
+.splash-body .credits { font-size: 11px; color: #555; margin-top: 12px; }
+
+#touch { display: none; }
+@media (pointer: coarse) {
+  #touch { display: block; }
+  #stick { position: fixed; left: 24px; bottom: 44px; width: 110px; height: 110px; border-radius: 50%; background: rgba(255,255,255,.25); border: 2px solid rgba(255,255,255,.6); touch-action: none; }
+  #knob { position: absolute; left: 35px; top: 35px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.8); }
+  #touch-buttons { position: fixed; right: 20px; bottom: 50px; display: flex; gap: 10px; }
+  #touch-buttons button { font-size: 18px; padding: 14px 16px; }
+  #hud { width: 200px; transform: scale(.9); transform-origin: top left; }
+  .keys { display: none; }
+}
