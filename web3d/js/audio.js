@@ -29,3 +29,16 @@ export function setMuted(m) {
 }
 // warm the cache for short effects so the first play isn't delayed
 export function preload() { for (const n of [302, 303, 304, 305, 602, 603, 801, 504]) if (!cache.has(n)) { const a = new Audio(file(n)); a.preload = 'auto'; cache.set(n, a); } }
+
+// countdown beeps (the original had none, so these are synthesized)
+let ctx = null;
+export function beep(freq = 440, dur = 0.15) {
+  if (muted) return;
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'square'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.08, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur);
+  } catch (e) { /* no audio */ }
+}

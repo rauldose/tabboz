@@ -194,6 +194,8 @@ function render(title, desc, actions, results, v = {}) {
 
 function after(results) {
   results = results || [];
+  const race = results.find(m => m.race);
+  if (race) { closePanel(); hooks.onRace?.(race.race); return; }
   const sub = results.find(m => m.view);
   // daily-tick messages with choices go to the queue; plain ones stay inline
   const inline = [];

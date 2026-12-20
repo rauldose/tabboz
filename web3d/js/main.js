@@ -3,6 +3,8 @@ import * as THREE from '../vendor/three.module.js';
 import { buildWorld, makePerson, makeScooter, makeNPCs, updateNPCs, posePerson, blocked, setOutfit, setScooterModel, spinWheels } from './world.js';
 import * as R from './rules.js';
 import * as UI from './ui.js';
+import * as Snd from './audio.js';
+import { createRace } from './race.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -39,6 +41,7 @@ const keys = new Set();
 addEventListener('keydown', e => {
   if (UI.isPanelOpen()) { if (e.code === 'Escape') UI.closePanel(); return; }
   keys.add(e.code);
+  if (race) { if (e.code === 'Escape') race.abandon(); return; }
   if (e.code === 'KeyE' || e.code === 'Enter') tryEnter();
   if (e.code === 'KeyF') toggleScooter();
 });
@@ -64,7 +67,7 @@ function moveJoy(e) {
   joy.x = dx; joy.y = dy;
   knob.style.transform = `translate(${dx * 35}px, ${dy * 35}px)`;
 }
-document.getElementById('btn-enter').addEventListener('click', tryEnter);
+document.getElementById('btn-enter').addEventListener('click', () => (race ? race.abandon() : tryEnter()));
 document.getElementById('btn-scooter').addEventListener('click', toggleScooter);
 
 // camera orbit by dragging on the canvas
@@ -77,6 +80,10 @@ canvas.addEventListener('wheel', e => { camDist = THREE.MathUtils.clamp(camDist 
 
 // ---------- game hooks ----------
 let riding = false;
+let race = null;
+const raceEl = document.getElementById('race');
+const raceBig = document.getElementById('race-big');
+const raceInfo = document.getElementById('race-info');
 let nearDoor = null;
 
 function toggleScooter() {
@@ -111,7 +118,34 @@ await UI.start({
     if (riding && !R.hasScooter(R.state)) { riding = false; scooter.visible = false; }
   },
   onBillboard: txt => world.setBillboard(txt),
+  onRace: startRace,
 });
+
+function startRace(info) {
+  const why = R.cannotRide(R.state);
+  if (why) { UI.toast(why, 'bad'); return; }
+  riding = true; scooter.visible = true; applyLook();
+  keys.clear();
+  const sp = R.raceSpeeds(R.state, info.oppSpeed);
+  const savedDist = camDist;
+  camDist = 9;
+  raceEl.hidden = false;
+  UI.toast(`Gara clandestina contro il ${info.opp}: due giri della circonvallazione. W accelera, S frena, A/D sterza, Esc abbandona.`);
+  race = createRace({
+    scene, colliders: world.colliders, player, scooter,
+    me: { vmax: sp.me }, opp: { nome: info.opp, vmax: sp.opp },
+    onBeep: n => Snd.beep(n > 0 ? 440 : 880, n > 0 ? 0.15 : 0.45),
+    onBump: () => Snd.beep(110, 0.12),
+    onFinish: f => Snd.play(f === 'win' ? 303 + Math.floor(Math.random() * 3) : 302),
+    onEnd: (result, damage) => {
+      const time = race.state.time;
+      race = null; raceEl.hidden = true; camDist = savedDist;
+      UI.showMessages(R.finishRace(R.state, result, damage, time));
+      if (!R.hasScooter(R.state)) { riding = false; scooter.visible = false; }
+    },
+  });
+  camYaw = race.heading() + Math.PI;
+}
 applyLook();
 
 // ---------- loop ----------
@@ -131,15 +165,16 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   t += dt;
 
-  // game clock runs only while walking around (not inside shops)
-  if (!UI.isPanelOpen()) {
+  if (race) raceFrame(dt);
+  // game clock runs only while walking around (not inside shops or races)
+  else if (!UI.isPanelOpen()) {
     const msgs = R.tickClock(R.state, dt);
     if (msgs.length) UI.showMessages(msgs);
   }
 
   // movement relative to camera
   let ix = 0, iz = 0;
-  if (!UI.isPanelOpen()) {
+  if (!UI.isPanelOpen() && !race) {
     if (keys.has('KeyW') || keys.has('ArrowUp')) iz -= 1;
     if (keys.has('KeyS') || keys.has('ArrowDown')) iz += 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
@@ -167,7 +202,7 @@ function frame() {
       if (out) { UI.toast(out, 'bad'); riding = false; scooter.visible = false; }
     }
   }
-  if (riding) {
+  if (race) { /* race.js places rider and scooter */ } else if (riding) {
     // the seat sits behind the scooter's centre: push the scooter forward under the rider
     const fy = player.rotation.y;
     scooter.position.set(player.position.x + Math.sin(fy) * 0.6, 0, player.position.z + Math.cos(fy) * 0.6);
@@ -187,7 +222,7 @@ function frame() {
   for (const d of world.doors) {
     if (Math.hypot(d.x - player.position.x, d.z - player.position.z) < d.radius) { nearDoor = d; break; }
   }
-  UI.setPrompt(nearDoor && !UI.isPanelOpen() ? nearDoor.place : null);
+  UI.setPrompt(nearDoor && !UI.isPanelOpen() && !race ? nearDoor.place : null);
 
   // day / night from the game clock
   const hour = R.state.ora; // 0..24 float
@@ -221,5 +256,25 @@ function frame() {
 }
 requestAnimationFrame(frame);
 
+function raceFrame(dt) {
+  const k = c => keys.has(c);
+  const input = {
+    throttle: k('KeyW') || k('ArrowUp') ? 1 : Math.max(0, -joy.y * 1.4),
+    brake: k('KeyS') || k('ArrowDown') ? 1 : Math.max(0, joy.y * 1.4 - 0.3),
+    steer: ((k('KeyA') || k('ArrowLeft')) ? 1 : 0) - ((k('KeyD') || k('ArrowRight')) ? 1 : 0) - joy.x,
+  };
+  race.update(dt, input);
+  if (!race) return; // finished this frame
+  // chase camera
+  let d = race.heading() + Math.PI - camYaw;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  camYaw += d * Math.min(1, dt * 3);
+  const st = race.state;
+  if (st.finished) raceBig.textContent = st.finished === 'win' ? 'HAI VINTO!' : 'HAI PERSO!';
+  else if (st.countdown > 0) raceBig.textContent = st.countdown;
+  else raceBig.textContent = st.time < 1 ? 'VIA!' : '';
+  raceInfo.textContent = `Giro ${st.lap}/${st.laps} · ${st.position}° · ${st.kmh} km/h · ${st.time.toFixed(1)} s · Esc: abbandona`;
+}
+
 // debug handle for testing from the console
-window.tabboz = { R, player, world, scene, renderer, cam: (yaw, dist) => { camYaw = yaw; camDist = dist; } };
+window.tabboz = { R, player, world, scene, renderer, startRace, getRace: () => race, cam: (yaw, dist) => { camYaw = yaw; camDist = dist; } };

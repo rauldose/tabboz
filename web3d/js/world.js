@@ -17,7 +17,7 @@ export const PLACES = [
   { id: 'telefono',  sign: 'TELEFONINI',              x:  18, z:  14, w: 10, d: 8,  h: 7,  color: 0xb2ebf2, roof: 0x00838f },
 ];
 
-const ROADS = [[0, 0, 12, 150], [0, 0, 150, 12], [0, -20, 110, 8], [0, 28, 110, 8], [-28, 0, 8, 110], [28, 0, 8, 110]];
+export const ROADS = [[0, 0, 12, 150], [0, 0, 150, 12], [0, -20, 110, 8], [0, 28, 110, 8], [-28, 0, 8, 110], [28, 0, 8, 110]];
 
 // ---------- materials & geometry helpers ----------
 const matCache = new Map();
@@ -676,7 +676,7 @@ export function buildWorld(scene) {
   }
   const carColors = [0xc62828, 0xeeeeee, 0x1565c0, 0x424242, 0x2e7d32, 0xf9a825, 0x6d4c41];
   let ci = 0;
-  for (const [x, z, ry] of [[-4.6, -30, 0], [4.6, 22, Math.PI], [-4.6, 38, 0], [4.6, -46, Math.PI], [-22, -4.6, Math.PI / 2], [22, 4.6, -Math.PI / 2], [50, -4.6, Math.PI / 2], [-50, 4.6, -Math.PI / 2], [30.4, -42, 0], [-30.4, 30, Math.PI]]) {
+  for (const [x, z, ry] of [[-4.6, -30, 0], [4.6, 22, Math.PI], [-4.6, 38, 0], [4.6, -46, Math.PI], [-22, -4.6, Math.PI / 2], [22, 4.6, -Math.PI / 2], [50, -4.6, Math.PI / 2], [-50, 4.6, -Math.PI / 2], [30.4, -42, 0], [-30.4, 38, Math.PI]]) {
     makeCar(carColors[ci++ % carColors.length], staticG, x, z, ry);
     const along = Math.abs(Math.sin(ry)) < 0.5;
     colliders.push(along ? { minX: x - 1, maxX: x + 1, minZ: z - 2.1, maxZ: z + 2.1, h: 1.6 } : { minX: x - 2.1, maxX: x + 2.1, minZ: z - 1, maxZ: z + 1, h: 1.6 });

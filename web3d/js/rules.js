@@ -760,19 +760,49 @@ function gara(s) {
   sfx(701);
   const opp = SCOOTERS[rnd(6)];
   const oppSpeed = SPEED_T[opp.carb][opp.cc] + opp.marmitta * 5 + opp.filtro * 5;
-  const lose = () => { if (s.rep > 80) s.rep -= 3; if (s.rep > 10) s.rep -= 2; };
-  return { ...msg(`Un tizio con un ${opp.nome} ti sfida.`), choices: [
-    { label: 'Accetta la sfida', run: () => {
-      if (sc.stato > 30) sc.stato -= rnd(2);
-      sc.benzina = Math.max(0, sc.benzina - 5);
-      const r = [];
-      if (oppSpeed + 80 + rnd(40) > sc.speed + sc.stato + s.fortuna) { lose(); r.push(msg('Perdi. Lui ti saluta col dito medio. Reputazione giu\'.', 'bad')); }
-      else { addRep(s, 10); r.push(msg('Vinci! Il quartiere parla di te. Reputazione +10.', 'good')); news(s, `${s.nome} vince una gara clandestina in viale Monza`); }
-      calcSpeed(sc);
-      return r;
-    } },
-    { label: 'Rifiuta', run: () => { lose(); return [msg('Ti tiri indietro. "Coniglio!" urlano tutti. Reputazione giu\'.', 'bad')]; } },
+  return { ...msg(`Un tizio con un ${opp.nome} (${oppSpeed} km/h) ti sfida: due giri della circonvallazione. Il tuo ${sc.nome} fa ${sc.speed} km/h.`), choices: [
+    // the outcome is now decided by driving: see race.js and finishRace()
+    { label: 'Accetta la sfida', run: () => [{ race: { opp: opp.nome, oppSpeed } }] },
+    { label: 'Rifiuta', run: () => { raceLose(s); return [msg('Ti tiri indietro. "Coniglio!" urlano tutti. Reputazione giu\'.', 'bad')]; } },
   ] };
+}
+function raceLose(s) { if (s.rep > 80) s.rep -= 3; if (s.rep > 10) s.rep -= 2; }
+
+// Top speeds (m/s) for the driving mini-game. Same ingredients as the original dice roll
+// (scooter speed, its condition and Fortuna), turned into physics.
+export function raceSpeeds(s, oppSpeed) {
+  const sc = s.scooter;
+  return {
+    me: (7 + Math.max(0, sc.speed) / 6) * (0.6 + 0.4 * Math.max(0, sc.stato) / 100),
+    opp: (7 + oppSpeed / 6) * (0.97 + Math.random() * 0.08 - s.fortuna * 0.003),
+  };
+}
+
+// result: 'win' | 'lose' | 'abandon'; damage: scooter condition lost in crashes
+export function finishRace(s, result, damage = 0, time = 0) {
+  const sc = s.scooter;
+  const out = [];
+  if (sc) {
+    if (sc.stato > 30) sc.stato -= rnd(2);
+    sc.stato -= damage;
+    sc.benzina = Math.max(0, sc.benzina - 5);
+  }
+  if (result === 'win') {
+    addRep(s, 10);
+    out.push(msg(`Vinci${time ? ` in ${time.toFixed(1)} secondi` : ''}! Il quartiere parla di te. Reputazione +10.`, 'good'));
+    news(s, `${s.nome} vince una gara clandestina sulla circonvallazione`);
+  } else if (result === 'lose') {
+    raceLose(s);
+    out.push(msg('Perdi. Lui ti saluta col dito medio. Reputazione giu\'.', 'bad'));
+  } else {
+    raceLose(s);
+    out.push(msg('Abbandoni la gara a meta\'. "Coniglio!" urlano tutti dal Bar Sport. Reputazione giu\'.', 'bad'));
+  }
+  if (damage) out.push(msg(`Lo scooter ha preso qualche botta: stato -${damage}%.`, 'bad'));
+  if (sc && sc.stato <= 0) { s.scooter = null; out.push(msg('Il tuo scooter e\' ora un ammasso di rottami.', 'bad')); }
+  else if (sc) calcSpeed(sc);
+  save();
+  return out;
 }
 
 function descFig(s, fig) {
