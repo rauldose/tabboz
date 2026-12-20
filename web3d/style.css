@@ -73,3 +73,10 @@ input { font: inherit; border: 2px solid; border-color: #404040 #fff #fff #40404
 #race { position: fixed; inset: 0; pointer-events: none; }
 #race-big { position: absolute; top: 28%; left: 0; right: 0; text-align: center; font: 900 96px Impact, "Arial Black", sans-serif; color: #ffeb3b; -webkit-text-stroke: 3px #000; text-shadow: 4px 4px 0 #c00; }
 #race-info { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: #000080; color: #fff; font-weight: bold; padding: 6px 14px; border: 2px solid; border-color: #fff #404040 #404040 #fff; white-space: nowrap; }
+
+/* street brawl "defend yourself" meter (purely decorative, like the original's free will) */
+#fight { position: fixed; bottom: 18%; left: 50%; transform: translateX(-50%); pointer-events: none; text-align: center; }
+#fight-label { font: 900 28px Impact, "Arial Black", sans-serif; color: #fff; -webkit-text-stroke: 1px #000; text-shadow: 3px 3px 0 #c00; margin-bottom: 6px; animation: fightblink 0.4s steps(2) infinite; }
+#fight-meter { width: 280px; height: 22px; background: #fff; border: 2px solid; border-color: #404040 #fff #fff #404040; margin: 0 auto; }
+#fight-fill { height: 100%; width: 0; background: repeating-linear-gradient(90deg, #000080 0 10px, #1084d0 10px 12px); }
+@keyframes fightblink { 50% { opacity: 0.4; } }

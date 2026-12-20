@@ -92,7 +92,23 @@ export function toast(text, kind = 'info') {
   while ($('toasts').children.length > 5) $('toasts').lastChild.remove();
 }
 
+const DEFENSE = [
+  "Difesa: {p}%. Non e' servito a niente.",
+  "Difesa: {p}%. L'impegno c'era. Le ossa no.",
+  "Difesa: {p}%. Il metallaro non se n'e' accorto.",
+];
 export function showMessages(msgs) {
+  // a street brawl plays as a cutscene first, then the original message shows
+  const fi = msgs.findIndex(m => m.fight);
+  if (fi >= 0 && hooks.onFight) {
+    const rest = msgs.map(m => (m.fight ? { ...m, fight: undefined } : m));
+    flushSounds();
+    hooks.onFight(msgs[fi].fight, pct => {
+      rest[fi].text += '\n' + DEFENSE[Math.floor(Math.random() * DEFENSE.length)].replace('{p}', pct);
+      showMessages(rest);
+    });
+    return;
+  }
   for (const m of msgs) {
     if (m.choices || m.title || m.view) queue.push(m);
     else toast(m.text, m.kind);
@@ -196,6 +212,7 @@ function after(results) {
   results = results || [];
   const race = results.find(m => m.race);
   if (race) { closePanel(); hooks.onRace?.(race.race); return; }
+  if (results.some(m => m.fight)) { closePanel(); showMessages(results); return; }
   const sub = results.find(m => m.view);
   // daily-tick messages with choices go to the queue; plain ones stay inline
   const inline = [];

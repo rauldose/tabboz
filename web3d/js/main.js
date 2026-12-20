@@ -5,6 +5,7 @@ import * as R from './rules.js';
 import * as UI from './ui.js';
 import * as Snd from './audio.js';
 import { createRace } from './race.js';
+import { createFight } from './fight.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -40,6 +41,7 @@ scene.add(scooter);
 const keys = new Set();
 addEventListener('keydown', e => {
   if (UI.isPanelOpen()) { if (e.code === 'Escape') UI.closePanel(); return; }
+  if (fight) { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); fight.mash(); } return; }
   keys.add(e.code);
   if (race) { if (e.code === 'Escape') race.abandon(); return; }
   if (e.code === 'KeyE' || e.code === 'Enter') tryEnter();
@@ -67,7 +69,7 @@ function moveJoy(e) {
   joy.x = dx; joy.y = dy;
   knob.style.transform = `translate(${dx * 35}px, ${dy * 35}px)`;
 }
-document.getElementById('btn-enter').addEventListener('click', () => (race ? race.abandon() : tryEnter()));
+document.getElementById('btn-enter').addEventListener('click', () => (fight ? fight.mash() : race ? race.abandon() : tryEnter()));
 document.getElementById('btn-scooter').addEventListener('click', toggleScooter);
 
 // camera orbit by dragging on the canvas
@@ -80,7 +82,9 @@ canvas.addEventListener('wheel', e => { camDist = THREE.MathUtils.clamp(camDist 
 
 // ---------- game hooks ----------
 let riding = false;
-let race = null;
+let race = null, fight = null;
+const fightEl = document.getElementById('fight');
+const fightFill = document.getElementById('fight-fill');
 const raceEl = document.getElementById('race');
 const raceBig = document.getElementById('race-big');
 const raceInfo = document.getElementById('race-info');
@@ -119,7 +123,43 @@ await UI.start({
   },
   onBillboard: txt => world.setBillboard(txt),
   onRace: startRace,
+  onFight: startFight,
 });
+
+// street brawl cutscene: the rules already decided you lose, this just shows it
+function startFight(info, done) {
+  if (race || fight) { done(0); return; }
+  if (riding) { riding = false; scooter.visible = false; }
+  keys.clear();
+  player.position.y = 0;
+  const savedDist = camDist;
+  camDist = 10;
+  fight = createFight({
+    scene, colliders: world.colliders, player, camYaw, kind: info.kind,
+    onHit: n => Snd.thud(n >= 4),
+    onEnd: pct => { fight = null; fightEl.hidden = true; camDist = savedDist; done(pct); },
+  });
+  // side-on camera, on whichever side has a clear view
+  const f = fight.focus(), base = Math.atan2(fight.dir.x, fight.dir.z);
+  const clear = yaw => {
+    for (let k = 1; k <= 20; k++) {
+      const d = (k / 20) * camDist, cx = f.x + Math.sin(yaw) * d, cz = f.z + Math.cos(yaw) * d, cy = 2 + d * 0.6;
+      if (world.colliders.some(c => c.h && cy < c.h && cx > c.minX - 0.8 && cx < c.maxX + 0.8 && cz > c.minZ - 0.8 && cz < c.maxZ + 0.8)) return k;
+    }
+    return 21;
+  };
+  let best = camYaw, score = -1;
+  for (const o of [Math.PI / 2, -Math.PI / 2, Math.PI / 2 + 0.5, -Math.PI / 2 - 0.5, Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5]) {
+    const sc = clear(base + o); if (sc > score) { score = sc; best = base + o; }
+  }
+  camYaw = best;
+}
+function fightFrame(dt) {
+  fight.update(dt);
+  if (!fight) return;
+  fightEl.hidden = !fight.showMeter;
+  fightFill.style.width = fight.defense + '%';
+}
 
 function startRace(info) {
   const why = R.cannotRide(R.state);
@@ -166,6 +206,7 @@ function frame() {
   t += dt;
 
   if (race) raceFrame(dt);
+  else if (fight) fightFrame(dt);
   // game clock runs only while walking around (not inside shops or races)
   else if (!UI.isPanelOpen()) {
     const msgs = R.tickClock(R.state, dt);
@@ -174,7 +215,7 @@ function frame() {
 
   // movement relative to camera
   let ix = 0, iz = 0;
-  if (!UI.isPanelOpen() && !race) {
+  if (!UI.isPanelOpen() && !race && !fight) {
     if (keys.has('KeyW') || keys.has('ArrowUp')) iz -= 1;
     if (keys.has('KeyS') || keys.has('ArrowDown')) iz += 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
@@ -202,7 +243,7 @@ function frame() {
       if (out) { UI.toast(out, 'bad'); riding = false; scooter.visible = false; }
     }
   }
-  if (race) { /* race.js places rider and scooter */ } else if (riding) {
+  if (race || fight) { /* race.js / fight.js pose the player */ } else if (riding) {
     // the seat sits behind the scooter's centre: push the scooter forward under the rider
     const fy = player.rotation.y;
     scooter.position.set(player.position.x + Math.sin(fy) * 0.6, 0, player.position.z + Math.cos(fy) * 0.6);
@@ -222,7 +263,7 @@ function frame() {
   for (const d of world.doors) {
     if (Math.hypot(d.x - player.position.x, d.z - player.position.z) < d.radius) { nearDoor = d; break; }
   }
-  UI.setPrompt(nearDoor && !UI.isPanelOpen() && !race ? nearDoor.place : null);
+  UI.setPrompt(nearDoor && !UI.isPanelOpen() && !race && !fight ? nearDoor.place : null);
 
   // day / night from the game clock
   const hour = R.state.ora; // 0..24 float
@@ -241,15 +282,17 @@ function frame() {
 
   // follow camera
   // shorten the boom if a building is in the way
+  const focus = fight ? fight.focus() : player.position;
   let dist = camDist;
   for (let k = 1; k <= 40; k++) {
     const f = (k / 40) * camDist;
-    const cx = player.position.x + Math.sin(camYaw) * f, cz = player.position.z + Math.cos(camYaw) * f, cy = 2 + f * 0.6;
+    const cx = focus.x + Math.sin(camYaw) * f, cz = focus.z + Math.cos(camYaw) * f, cy = 2 + f * 0.6;
     if (world.colliders.some(c => c.h && cy < c.h && cx > c.minX - 0.8 && cx < c.maxX + 0.8 && cz > c.minZ - 0.8 && cz < c.maxZ + 0.8)) { dist = Math.max(3, f - camDist / 40); break; }
   }
-  tmp.set(Math.sin(camYaw) * dist, 2 + dist * 0.6, Math.cos(camYaw) * dist).add(player.position);
+  tmp.set(Math.sin(camYaw) * dist, 2 + dist * 0.6, Math.cos(camYaw) * dist).add(focus);
   camera.position.lerp(tmp, Math.min(1, dt * 5));
-  camera.lookAt(player.position.x, player.position.y + 2, player.position.z);
+  camera.lookAt(focus.x, focus.y + 2, focus.z);
+  if (fight && fight.shake) camera.position.add(tmp.set((Math.random() - 0.5) * fight.shake, (Math.random() - 0.5) * fight.shake, 0));
 
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -277,4 +320,4 @@ function raceFrame(dt) {
 }
 
 // debug handle for testing from the console
-window.tabboz = { R, player, world, scene, renderer, startRace, getRace: () => race, cam: (yaw, dist) => { camYaw = yaw; camDist = dist; } };
+window.tabboz = { R, player, world, scene, renderer, startRace, startFight, getRace: () => race, getFight: () => fight, cam: (yaw, dist) => { camYaw = yaw; camDist = dist; } };

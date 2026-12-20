@@ -368,8 +368,9 @@ function eventoCasuale(s) {
       'Cerchi la rissa con un metallaro e lui ti spacca tutte le ossa.',
       `Mentre cammini per ${v} cerchi la rissa con un metallaro e lui ti spacca tutte le ossa.`,
       "Senza un preciso motivo, prendi per il culo un manovale che, essendo privo di senso dell' umorismo, ti fa' a pezzi.",
-    ][rnd(6)];
-    out.push(msg(t + `\n(Reputazione -${caso}. Puoi chiamare la compagnia per vendicarti.)`, 'bad', { title: 'Rissa' }));
+    ];
+    const k = rnd(6);
+    out.push(msg(t[k] + `\n(Reputazione -${caso}. Puoi chiamare la compagnia per vendicarti.)`, 'bad', { title: 'Rissa', fight: { kind: k === 5 ? 'manovale' : 'metallaro' } }));
     news(s, `Tabbozzo pestato in ${v}. Testimoni: "se l'e' cercata"`);
   } else if (caso >= 11 && caso <= 20) {
     const sc = s.scooter;

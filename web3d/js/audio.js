@@ -42,3 +42,18 @@ export function beep(freq = 440, dur = 0.15) {
     o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur);
   } catch (e) { /* no audio */ }
 }
+
+// punch sound for the street brawl (no original wav exists): a short filtered noise burst
+export function thud(heavy = false) {
+  if (muted) return;
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const len = Math.floor(ctx.sampleRate * (heavy ? 0.35 : 0.18));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = heavy ? 500 : 900;
+    const g = ctx.createGain(); g.gain.value = heavy ? 0.9 : 0.6;
+    src.connect(f).connect(g).connect(ctx.destination); src.start();
+  } catch (e) { /* no audio */ }
+}
