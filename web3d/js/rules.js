@@ -826,6 +826,72 @@ function cercaTipa(s) {
   ] };
 }
 
+// ---------- the date (pizzeria mini-game) ----------
+// Each answer moves her mood (-3..+3). "Taste" questions get their right answer re-rolled
+// every date, because nobody has ever understood what they want. Satire, 1998 edition.
+const pick = a => a[rnd(a.length)];
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function dateQuestions(s) {
+  const m = M(s), lx = m ? 'a' : 'o'; // the partner's gender ending
+  const taste = (q, opts) => { const good = rnd(opts.length); return { q, a: opts.map((t, i) => [t, i === good ? 2 : -1]) }; };
+  const Q = [
+    { q: 'Ti piace il mio taglio nuovo?', a: [["Stupendo. Cioe', tipo, stupendo.", 2], ["Perche', l'hai cambiato?", -2], ['Uguale a quello di mia cugina.', -1]] },
+    taste('Che musica ascolti?', ['Gli 883, ovvio.', "Gigi D'Agostino e basta.", 'I Metallica, ma di nascosto.']),
+    taste('Che film andiamo a vedere sabato?', ['Titanic. Di nuovo.', "L'ultimo di Natale coi cinepanettoni.", 'Un film francese, sottotitolato.']),
+    { q: 'Hai visto Titanic?', a: [['Si, ho pianto come un vitello.', 2], ['Si: la nave affonda, fine.', -1], ['Preferisco Fantozzi.', 0]] },
+    { q: `Mi trovi ingrassat${lx}?`, a: [['Ma no! Sei perfett' + lx + '.', 1], ['Un pochino, dai.', -3], ['(fingi di soffocare con la pizza)', 0]] },
+    { q: `Chi era quell${m ? 'a' : 'o'} con cui parlavi ieri al Bar?`, a: [['Mi' + (m ? 'a cugina.' : 'o cugino.'), 0], ["Chi? Non c'era nessuno.", pick([-2, 1])], [m ? 'Una tipa, perche\'?' : 'Un tipo, perche\'?', -3]] },
+    { q: 'Cosa vuoi fare da grande?', a: [["Il deejay a Ibiza.", 1], ['Boh.', -1], ["L'imprenditore. Di me stesso.", 0]] },
+    { q: 'Mi ami?', a: [['Si.', 1], ["Cioe'... tipo... in che senso?", -2], ['Mi passi il peperoncino?', -1]] },
+    { q: 'Cosa facciamo dopo?', a: [[s.scooter ? 'Giro in centro in scooter.' : 'Giro in centro a piedi, romantico.', s.scooter ? 2 : 0], ['Ti porto a conoscere mia mamma.', -2], ['Andiamo al Bar Sport dai miei amici.', -1]] },
+    { q: 'Ti piacciono i miei amici?', a: [['Simpaticissimi!', 1], [m ? 'Soprattutto la tua amica bionda.' : 'Soprattutto il tuo amico palestrato.', -3], ['Quali amici?', -1]] },
+    { q: s.cell ? 'Mi fai vedere il telefonino?' : 'Ma perche\' non hai il telefonino?', a: s.cell
+      ? [['(lo mostri come un trofeo)', 1], ['No, ci sono i messaggi dei miei amici.', -2], ['(lo fai squillare da solo per farti figo)', 0]]
+      : [["Sono contro la tecnologia. E' una scelta.", 0], ['Costa troppo.', -1], ['Uso la cabina, fa molto vintage.', 1]] },
+    taste('Dove andiamo in vacanza?', ['Riccione, come tutti.', 'Sharm, a fare il bagno coi pesci.', 'In montagna dai miei nonni.']),
+  ];
+  return shuffle(Q).slice(0, 5);
+}
+function dateInterruption(s) {
+  const opts = [
+    { who: 'Il venditore di rose', q: '"Rosa, amico? Rosa per bella signora?"', a: [['Compra una rosa (' + soldi(5) + ')', 2, () => { s.soldi = Math.max(0, s.soldi - 5); }], ['No grazie.', -1], ['Fingi di non parlare italiano.', 0]] },
+    { who: 'I tuoi amici', q: 'Passano davanti alla vetrina suonando il clacson e urlando il tuo nome.', a: [['Li saluti.', -1, () => addRep(s, 1)], ['Fingi di non conoscerli.', 1, () => addRep(s, -1)], ['Li mandi a quel paese col gesto dell\'ombrello.', 0]] },
+  ];
+  if (s.cell) opts.push({ who: 'Il tuo telefonino', q: 'Squilla. Suoneria: la Macarena.', a: [['Rispondi.', -2], ['Rifiuti la chiamata.', 1], ['Lo spegni con nonchalance.', 1]] });
+  return pick(opts);
+}
+function dateSetup(s) {
+  return {
+    nome: s.nomeTipa, fig: s.figTipa, partnerSex: M(s) ? 'F' : 'M', startMood: 4 + Math.round(s.rapporti / 50),
+    questions: dateQuestions(s).map(q => ({ ...q, a: shuffle(q.a.slice()) })),
+    interruption: (() => { if (rnd(100) >= 60) return null; const x = dateInterruption(s); return { ...x, a: shuffle(x.a.slice()) }; })(),
+    bill: { q: 'Il cameriere porta il conto: ' + soldi(15) + '.', a: [['Pago io, ovvio.', 1], ['Facciamo alla romana?', -1], ['Fingi di andare in bagno e scappi dalla finestra.', -4]] },
+  };
+}
+// result: { mood: 0..10, choiceBill: 0|1|2 }
+export function finishDate(s, result) {
+  const out = [];
+  const cost = result.bill === 1 ? 8 : result.bill === 2 ? 0 : 15;
+  s.soldi = Math.max(0, s.soldi - cost);
+  if (s.scooter) s.scooter.benzina = Math.max(0, s.scooter.benzina - 3);
+  const mood = result.mood;
+  let d;
+  if (mood >= 9) { d = 12; if (s.figTipa > s.fama) s.fama = Math.min(100, s.fama + 2); out.push(msg(`Bacio sotto casa di ${s.nomeTipa}. Il motorino ha fatto da testimone.\nRapporti +12.`, 'good', { title: 'Appuntamento: trionfo' })); }
+  else if (mood >= 6) { d = 6; if (s.figTipa > s.fama) s.fama++; out.push(msg(`Bella serata con ${s.nomeTipa}. Bacetto sulla guancia, che e' sempre qualcosa.\nRapporti +6.`, 'good', { title: 'Appuntamento' })); }
+  else if (mood >= 3) { d = 0; out.push(msg(`${s.nomeTipa} dice che "e' stata una serata carina". Traduzione: noiosa.\nRapporti invariati.`, 'info', { title: 'Appuntamento' })); }
+  else { d = -12; out.push(msg(`${s.nomeTipa} ti molla uno schiaffo e torna a casa in autobus.\nRapporti -12.`, 'bad', { title: 'Appuntamento: disastro' })); }
+  if (result.bill === 2) { addRep(s, 2); out.push(msg('I tuoi amici, quando lo sapranno, ti faranno un monumento. Reputazione +2.', 'good')); }
+  s.rapporti = Math.min(100, s.rapporti + d);
+  if (s.rapporti <= 0) {
+    s.rapporti = 0; sfx(603);
+    out.push(msg(`${s.nomeTipa}: "${str(M(s) ? 1341 + rnd(10) : 1041 + rnd(10), 'Addio.')}"\nTi ha lasciato.`, 'bad', { title: 'Mollat' + (M(s) ? 'o' : 'a') }));
+    news(s, `Appuntamento finito male per ${s.nome}: testimoni parlano di "schiaffo udibile da Monza"`);
+  }
+  out.push(...passTime(s, 3));
+  save();
+  return out;
+}
+
 export function tipaView(s) {
   const lei = M(s) ? 'la tua tipa' : 'il tuo tipo';
   if (s.rapporti <= 0) return { title: M(s) ? 'Tipa' : 'Tipo', desc: `Sei single. Al Bar Sport puoi cercare ${M(s) ? 'una tipa' : 'un tipo'}.\nDue di picche collezionati: ${s.ddp}.`, actions: [] };
@@ -840,15 +906,12 @@ export function tipaView(s) {
         if (s.rapporti <= 60) s.rapporti++;
         return msg(`Passi mezz'ora al telefono con ${s.nomeTipa} a dire "no, attacca tu".`, 'good');
       }),
-      A(`Esci con ${s.nomeTipa}`, 3, () => {
+      A(`Esci con ${s.nomeTipa}`, 0, () => {
         const sc = s.scooter;
         if (M(s) && (!sc || sc.attivita !== 1 || sc.stato <= 35)) return msg(`${s.nomeTipa}: "E dove andiamo, a piedi? Senza uno scooter decente non esco."`, 'bad');
         if (s.soldi < 15) return msg(`Non hai nemmeno ${soldi(15)} per una pizza.`, 'bad');
-        s.soldi -= 15; s.rapporti = Math.min(100, s.rapporti + 5);
-        if (s.figTipa > s.fama) s.fama++;
-        if (sc) sc.benzina = Math.max(0, sc.benzina - 3);
-        return msg(`Pizza e giro in centro con ${s.nomeTipa}. Rapporti +5.`, 'good');
-      }, `3 h · ${soldi(15)}`),
+        return { text: '', date: dateSetup(s) };
+      }, `3 h · ${soldi(15)} · appuntamento in pizzeria`),
       A(`Lascia ${s.nomeTipa}`, 0.5, () => ({ ...msg(`Vuoi davvero lasciare ${s.nomeTipa}?`), choices: [
         { label: 'Si, la mollo', run: () => {
           s.rapporti = 0; sfx(603);

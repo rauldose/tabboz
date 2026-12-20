@@ -23,19 +23,19 @@ function canvasSprite(draw, w, h, scale) {
   s.renderOrder = 10;
   return s;
 }
-function bubble(text) {
+export function bubble(text) {
   return canvasSprite((g, w, h) => {
     g.font = 'bold 30px "Comic Sans MS", "Arial", sans-serif';
     g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 4;
     const r = 24;
-    g.beginPath(); g.roundRect(4, 4, w - 8, h - 36, r); g.fill(); g.stroke();
+    g.beginPath(); if (g.roundRect) g.roundRect(4, 4, w - 8, h - 36, r); else g.rect(4, 4, w - 8, h - 36); g.fill(); g.stroke();
     g.beginPath(); g.moveTo(w / 2 - 16, h - 34); g.lineTo(w / 2, h - 4); g.lineTo(w / 2 + 12, h - 34); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = '#fff'; g.fillRect(w / 2 - 14, h - 38, 24, 6);
     g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(text, w / 2, (h - 32) / 2 + 2);
   }, Math.max(260, text.length * 17 + 40), 110, 1.2);
 }
-function burst(text) {
+export function burst(text) {
   return canvasSprite((g, w, h) => {
     const cx = w / 2, cy = h / 2, n = 14;
     g.beginPath();

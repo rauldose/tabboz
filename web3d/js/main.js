@@ -6,11 +6,14 @@ import * as UI from './ui.js';
 import * as Snd from './audio.js';
 import { createRace } from './race.js';
 import { createFight } from './fight.js';
+import { createDate } from './date.js';
 
 const canvas = document.getElementById('scene');
 // phones and tablets get a lighter setup: smaller shadow map, capped resolution, fewer NPCs
 const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: 'high-performance' });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: 'high-performance' }); }
+catch (e) { throw new Error('WebGL non disponibile su questo browser/dispositivo'); }
 const maxRatio = Math.min(devicePixelRatio, MOBILE ? 1.5 : 2);
 let pixelRatio = maxRatio;
 renderer.setPixelRatio(pixelRatio);
@@ -46,6 +49,7 @@ scene.add(scooter);
 const keys = new Set();
 addEventListener('keydown', e => {
   if (UI.isPanelOpen()) { if (e.code === 'Escape') UI.closePanel(); return; }
+  if (date) { date.key(e.code); return; }
   if (fight) { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); fight.mash(); } return; }
   keys.add(e.code);
   if (race) { if (e.code === 'Escape') race.abandon(); return; }
@@ -104,7 +108,7 @@ canvas.addEventListener('wheel', e => { camDist = THREE.MathUtils.clamp(camDist 
 
 // ---------- game hooks ----------
 let riding = false;
-let race = null, fight = null;
+let race = null, fight = null, date = null;
 const fightEl = document.getElementById('fight');
 const fightFill = document.getElementById('fight-fill');
 const raceEl = document.getElementById('race');
@@ -146,7 +150,38 @@ await UI.start({
   onBillboard: txt => world.setBillboard(txt),
   onRace: startRace,
   onFight: startFight,
+  onDate: startDate,
 });
+
+// the date happens in its own little 3D pizzeria; the city waits (and the clock stops)
+function startDate(info) {
+  if (race || fight || date) return;
+  if (riding) { riding = false; scooter.visible = false; }
+  keys.clear();
+  const h = [...info.nome].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
+  const F = info.partnerSex === 'F';
+  const pal = (arr, k) => arr[(h >>> k) % arr.length];
+  const partnerLook = {
+    sex: info.partnerSex, shades: false,
+    skin: pal([0xf1c27d, 0xe0a96d, 0xc68642, 0xffdbac], 1),
+    hair: pal([0x3e2723, 0xe6b422, 0x8d5524, 0x111111, 0xb71c1c], 3),
+    hairStyle: F ? pal(['long', 'bun', 'long'], 5) : pal(['ciuffo', 'mullet', 'bald'], 5),
+    jacket: pal([0xe91e63, 0x7b1fa2, 0x00897b, 0xff6f00, 0x1e88e5], 7),
+    pants: pal([0x212121, 0x1a237e, 0x4e342e, 0x880e4f], 9),
+    shoes: pal([0x111111, 0xffffff, 0xc62828], 11),
+  };
+  date = createDate({
+    info, look: R.lookColors(R.state), playerSex: R.state.sesso === 'F' ? 'F' : 'M', partnerLook, startMood: info.startMood,
+    onSound: k => {
+      if (k === 'tick') Snd.beep(660, 0.06);
+      else if (k === 'good') { Snd.beep(880, 0.08); setTimeout(() => Snd.beep(1320, 0.1), 90); }
+      else if (k === 'bad') Snd.beep(150, 0.25);
+      else if (k === 'kiss') { Snd.beep(1046, 0.12); setTimeout(() => Snd.beep(1318, 0.12), 130); setTimeout(() => Snd.beep(1568, 0.25), 260); }
+      else if (k === 'slap') Snd.thud(true);
+    },
+    onEnd: result => { date = null; UI.showMessages(R.finishDate(R.state, result)); },
+  });
+}
 
 // street brawl cutscene: the rules already decided you lose, this just shows it
 function startFight(info, done) {
@@ -221,6 +256,7 @@ function resize() {
   camera.aspect = w / h;
   camera.fov = w < h ? 72 : 55; // portrait phones: see more than a slice of the street
   camera.updateProjectionMatrix();
+  date?.resize(w, h);
 }
 addEventListener('resize', resize);
 resize();
@@ -242,6 +278,12 @@ function frame() {
   const dt = Math.min(raw, 0.05);
   t += dt;
   if (raw < 0.5) adaptResolution(raw); // ignore pauses (background tab)
+  if (date) {
+    const d = date; d.update(dt);
+    if (date) renderer.render(d.scene, d.camera);
+    requestAnimationFrame(frame);
+    return;
+  }
 
   if (race) raceFrame(dt);
   else if (fight) fightFrame(dt);
@@ -358,7 +400,7 @@ function raceFrame(dt) {
 }
 
 // debug handle for testing from the console
-window.tabboz = { R, player, world, scene, renderer, startRace, startFight, quality: () => ({ MOBILE, pixelRatio }), getRace: () => race, getFight: () => fight, cam: (yaw, dist) => { camYaw = yaw; camDist = dist; } };
+window.tabboz = { R, player, world, scene, renderer, startRace, startFight, startDate, getDate: () => date, quality: () => ({ MOBILE, pixelRatio }), getRace: () => race, getFight: () => fight, cam: (yaw, dist) => { camYaw = yaw; camDist = dist; } };
 
 // on phones, go fullscreen when the game starts (browser chrome eats a lot of a small screen)
 if (MOBILE) for (const id of ['start', 'continue']) document.getElementById(id)?.addEventListener('click', () => {

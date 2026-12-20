@@ -8,7 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Tabboz Simulator 3D</title>
 <link rel="icon" href="../resources/icons/1.ico">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=9">
+<!-- cache-busting: bump v= on every release so browsers never mix old and new modules -->
+<script type="importmap">{"imports": {"./js/main.js": "./js/main.js?v=9", "./js/ui.js": "./js/ui.js?v=9", "./js/rules.js": "./js/rules.js?v=9", "./js/world.js": "./js/world.js?v=9", "./js/audio.js": "./js/audio.js?v=9", "./js/race.js": "./js/race.js?v=9", "./js/fight.js": "./js/fight.js?v=9", "./js/date.js": "./js/date.js?v=9"}}</script>
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -52,6 +54,7 @@
       <label>Come ti chiami? <input id="name" maxlength="20" value="Tabbozzo"></label>
       <label>Sei <select id="sex"><option value="M">un tabbozzo</option><option value="F">una tabbozza</option></select></label>
       <label>Difficolta' <select id="difficulty"></select></label>
+      <p id="boot-error" hidden></p>
       <button id="start">INIZIA (cioè, tipo, vai)</button>
       <button id="continue" hidden>CONTINUA PARTITA</button>
       <p class="keys">WASD / frecce: cammina · Shift: corri · E: entra · F: scooter · T: tipa · I: documenti · M: audio · trascina: ruota la visuale</p>
@@ -60,6 +63,27 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js"></script>
+<div id="datebox" class="win" hidden>
+  <div class="titlebar"><span id="date-title"></span><span id="date-hearts"></span></div>
+  <div id="date-q"></div>
+  <div id="date-timer"><i></i></div>
+  <div id="date-answers"></div>
+</div>
+
+<script>
+// if the game fails to boot, say so on the splash instead of leaving a dead button
+(function () {
+  function fail(msg) {
+    var b = document.getElementById('boot-error');
+    if (!b || window.tabbozReady) return;
+    b.hidden = false;
+    b.textContent = "Il gioco non si e' caricato: " + msg + " — prova ad aggiornare la pagina (o un browser piu' recente).";
+  }
+  window.addEventListener('error', function (e) { fail(e.message || 'errore sconosciuto'); });
+  window.addEventListener('unhandledrejection', function (e) { fail((e.reason && e.reason.message) || String(e.reason)); });
+  setTimeout(function () { if (!window.tabbozReady) fail('timeout (connessione lenta?)'); }, 20000);
+})();
+</script>
+<script type="module" src="js/main.js?v=9"></script>
 </body>
 </html>

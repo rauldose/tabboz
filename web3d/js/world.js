@@ -57,7 +57,7 @@ const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 function box(w, h, d, color, parent, x, y, z, o) { return mesh(B(w, h, d), mat(color, o), x, y, z, parent); }
 function cyl(rt, rb, h, color, parent, x, y, z, seg = 10, o) { return mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color, o), x, y, z, parent); }
 
-function signTexture(text, bg = '#111', fg = '#ffeb3b', w = 512, h = 96) {
+export function signTexture(text, bg = '#111', fg = '#ffeb3b', w = 512, h = 96) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d');

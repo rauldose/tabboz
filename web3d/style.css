@@ -119,3 +119,17 @@ input { font: inherit; border: 2px solid; border-color: #404040 #fff #fff #40404
 
 /* the touch controls step aside while a window is open */
 body:has(#panel:not([hidden])) #touch, body:has(#splash:not([hidden])) #touch { display: none; }
+
+#boot-error { background: #ffd6d6; border: 1px solid #c00; padding: 6px; font-size: 12px; }
+
+/* the date: a Win95 dialog under a 3D pizzeria */
+#datebox { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); width: min(640px, 96vw); }
+#date-hearts { color: #ff80ab; letter-spacing: 1px; font-size: 15px; }
+#date-q { background: #fff; border: 2px solid; border-color: #404040 #fff #fff #404040; margin: 8px; padding: 8px; min-height: 40px; }
+#date-timer { height: 8px; margin: 0 8px; background: #808080; }
+#date-timer i { display: block; height: 100%; width: 100%; background: #c00; }
+#date-answers { display: grid; gap: 6px; padding: 8px; }
+#date-answers button { text-align: left; min-height: 36px; }
+#date-answers kbd { display: inline-block; background: #000080; color: #fff; padding: 0 5px; margin-right: 6px; font: bold 12px monospace; }
+body.dating #hud, body.dating #touch, body.dating #prompt, body.dating #toasts { display: none !important; }
+@media (pointer: coarse) { #date-answers kbd { display: none; } #date-answers button { min-height: 46px; } }

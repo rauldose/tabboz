@@ -32,6 +32,7 @@ export async function start(h) {
   mute.onclick = () => { Snd.setMuted(!Snd.isMuted()); showMute(); };
   showMute();
   addEventListener('keydown', e => { if (e.code === 'KeyM' && $('splash').hidden) { Snd.setMuted(!Snd.isMuted()); showMute(); } });
+  window.tabbozReady = true;
   await new Promise(resolve => {
     $('start').onclick = () => {
       R.newGame($('name').value.trim() || 'Tabbozzo', $('sex').value, +sel.value);
@@ -213,6 +214,8 @@ function after(results) {
   results = results || [];
   const race = results.find(m => m.race);
   if (race) { closePanel(); hooks.onRace?.(race.race); return; }
+  const date = results.find(m => m.date);
+  if (date) { closePanel(); hooks.onDate?.(date.date); return; }
   if (results.some(m => m.fight)) { closePanel(); showMessages(results); return; }
   const sub = results.find(m => m.view);
   // daily-tick messages with choices go to the queue; plain ones stay inline
