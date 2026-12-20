@@ -72,4 +72,6 @@ Scooter races: at the Bar Sport, "Gareggia con lo scooter" now starts a real two
 
 On GitHub Pages (Settings → Pages → Deploy from a branch → root) the 3D version is served at `https://<user>.github.io/<repo>/web3d/`.
 
-Controls: WASD/arrows to move, Shift to run, E to enter, F for the scooter, T for your partner, I for your ID card, M to mute, drag to rotate the camera. On touch screens there's a virtual joystick.
+Controls: WASD/arrows to move, Shift to run, E to enter, F for the scooter, T for your partner, I for your ID card, M to mute, drag to rotate the camera. On phones and tablets there's a virtual joystick, one-finger drag orbits the camera, pinch zooms, and the game goes fullscreen; rendering drops to a lighter setup (smaller shadows, fewer NPCs, adaptive resolution) to keep the frame rate up.
+
+Random street brawls (the original's "rissa" event) now play as a short cutscene. You can mash SPACE (or tap) to defend yourself. It doesn't help, exactly as in 1998.

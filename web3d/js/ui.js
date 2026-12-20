@@ -73,13 +73,14 @@ function updateTicker() {
 
 // ---------- prompt ----------
 let lastPrompt = null;
+const TOUCH = matchMedia('(pointer: coarse)').matches;
 export function setPrompt(place) {
   if (place === lastPrompt) return;
   lastPrompt = place;
   const p = $('prompt');
   if (!place) { p.hidden = true; return; }
   p.hidden = false;
-  p.textContent = `[E] Entra: ${place.sign}`;
+  p.textContent = (TOUCH ? 'ENTRA: ' : '[E] Entra: ') + place.sign;
 }
 
 // ---------- toasts ----------

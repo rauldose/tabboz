@@ -1,5 +1,7 @@
 /* Win95-ish chrome over a 3D world: the satire is in the mismatch. */
 * { box-sizing: border-box; }
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+button { touch-action: manipulation; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font: 14px "MS Sans Serif", Tahoma, Verdana, sans-serif; color: #000; }
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
@@ -80,3 +82,40 @@ input { font: inherit; border: 2px solid; border-color: #404040 #fff #fff #40404
 #fight-meter { width: 280px; height: 22px; background: #fff; border: 2px solid; border-color: #404040 #fff #fff #404040; margin: 0 auto; }
 #fight-fill { height: 100%; width: 0; background: repeating-linear-gradient(90deg, #000080 0 10px, #1084d0 10px 12px); }
 @keyframes fightblink { 50% { opacity: 0.4; } }
+
+#fight-label .tap { display: none; }
+@media (pointer: coarse) {
+  #fight-label .kb { display: none; }
+  #fight-label .tap { display: inline; }
+  /* finger-sized controls, kept clear of notches and home bars */
+  #hud { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); }
+  #hud-buttons button { min-height: 36px; }
+  #stick { left: max(24px, env(safe-area-inset-left)); bottom: max(44px, calc(env(safe-area-inset-bottom) + 30px)); }
+  #touch-buttons { right: max(20px, env(safe-area-inset-right)); bottom: max(50px, calc(env(safe-area-inset-bottom) + 36px)); }
+  #panel-body .actions button { min-height: 44px; }
+  .titlebar button { width: 32px; height: 28px; }
+  #prompt { bottom: 170px; }
+  #ticker { padding-bottom: max(3px, env(safe-area-inset-bottom)); }
+}
+/* narrow screens: toasts go under the HUD instead of on top of it */
+@media (max-width: 640px) {
+  #toasts { top: 230px; left: 8px; right: 8px; width: auto; }
+  #toasts > * { font-size: 12px; }
+  #race-big { font-size: 64px; }
+  #race-info { font-size: 11px; padding: 4px 8px; top: auto; bottom: 26px; }
+  #fight { bottom: 30%; }
+  #fight-label { font-size: 20px; }
+  #fight-meter { width: 220px; }
+  .splash-body h1 { font-size: 30px; }
+}
+/* short landscape phones: shrink the HUD so the scene stays visible */
+@media (max-height: 480px) {
+  #hud { transform: scale(.75); transform-origin: top left; }
+  #prompt { bottom: 120px; }
+  #toasts { bottom: auto; top: 8px; left: auto; right: 8px; width: min(300px, 45vw); }
+  #panel .win { max-height: 94vh; }
+  #panel-body { padding: 8px; }
+}
+
+/* the touch controls step aside while a window is open */
+body:has(#panel:not([hidden])) #touch, body:has(#splash:not([hidden])) #touch { display: none; }

@@ -8,10 +8,14 @@ import { createRace } from './race.js';
 import { createFight } from './fight.js';
 
 const canvas = document.getElementById('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// phones and tablets get a lighter setup: smaller shadow map, capped resolution, fewer NPCs
+const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: 'high-performance' });
+const maxRatio = Math.min(devicePixelRatio, MOBILE ? 1.5 : 2);
+let pixelRatio = maxRatio;
+renderer.setPixelRatio(pixelRatio);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = MOBILE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 
@@ -23,12 +27,13 @@ const hemi = new THREE.HemisphereLight(0xddeeff, 0x445533, 0.9);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 250 });
+const SH = MOBILE ? 40 : 70; // the shadow box follows the player, so a smaller one keeps detail at 1024
+sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 250 });
 scene.add(sun, sun.target);
 
 const world = buildWorld(scene);
-const npcs = makeNPCs(scene, 12);
+const npcs = makeNPCs(scene, MOBILE ? 8 : 12);
 const player = makePerson();
 const casaDoor = world.doors.find(d => d.place.id === 'casa');
 player.position.set(casaDoor.x, 0, casaDoor.z);
@@ -75,9 +80,26 @@ document.getElementById('btn-scooter').addEventListener('click', toggleScooter);
 // camera orbit by dragging on the canvas
 let camYaw = Math.atan2(casaDoor.x - casaDoor.place.x, casaDoor.z - casaDoor.place.z), camDist = 16, drag = null;
 player.rotation.y = camYaw + Math.PI;
-canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, yaw: camYaw }; });
-addEventListener('pointermove', e => { if (drag) camYaw = drag.yaw - (e.clientX - drag.x) * 0.008; });
-addEventListener('pointerup', () => { drag = null; });
+// one finger orbits, two fingers pinch-zoom; each pointer is tracked so the joystick finger doesn't turn the camera
+const touches = new Map();
+let pinch = null;
+canvas.addEventListener('pointerdown', e => {
+  if (fight) { fight.mash(); return; } // tap anywhere to "defend"
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 1) drag = { id: e.pointerId, x: e.clientX, yaw: camYaw };
+  else if (touches.size === 2) { drag = null; const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: camDist }; }
+});
+addEventListener('pointermove', e => {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && touches.size === 2) {
+    const [a, b] = [...touches.values()];
+    camDist = THREE.MathUtils.clamp(pinch.dist * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), 6, 40);
+  } else if (drag && drag.id === e.pointerId) camYaw = drag.yaw - (e.clientX - drag.x) * 0.008;
+});
+const endTouch = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (drag && drag.id === e.pointerId) drag = null; };
+addEventListener('pointerup', endTouch);
+addEventListener('pointercancel', endTouch);
 canvas.addEventListener('wheel', e => { camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.02, 6, 40); }, { passive: true });
 
 // ---------- game hooks ----------
@@ -196,14 +218,30 @@ const tmp = new THREE.Vector3();
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+  camera.aspect = w / h;
+  camera.fov = w < h ? 72 : 55; // portrait phones: see more than a slice of the street
+  camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
 resize();
 
+// adaptive resolution: if frames are slow for a couple of seconds, render fewer pixels (and back up when there's headroom)
+let perfT = 0, perfN = 0;
+function adaptResolution(raw) {
+  perfT += raw; perfN++;
+  if (perfT < 2) return;
+  const avg = perfT / perfN; perfT = perfN = 0;
+  let r = pixelRatio;
+  if (avg > 1 / 40 && r > 0.6) r = Math.max(0.6, r - 0.25);
+  else if (avg < 1 / 57 && r < maxRatio) r = Math.min(maxRatio, r + 0.25);
+  if (r !== pixelRatio) { pixelRatio = r; renderer.setPixelRatio(r); resize(); }
+}
+
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const raw = clock.getDelta();
+  const dt = Math.min(raw, 0.05);
   t += dt;
+  if (raw < 0.5) adaptResolution(raw); // ignore pauses (background tab)
 
   if (race) raceFrame(dt);
   else if (fight) fightFrame(dt);
@@ -320,4 +358,9 @@ function raceFrame(dt) {
 }
 
 // debug handle for testing from the console
-window.tabboz = { R, player, world, scene, renderer, startRace, startFight, getRace: () => race, getFight: () => fight, cam: (yaw, dist) => { camYaw = yaw; camDist = dist; } };
+window.tabboz = { R, player, world, scene, renderer, startRace, startFight, quality: () => ({ MOBILE, pixelRatio }), getRace: () => race, getFight: () => fight, cam: (yaw, dist) => { camYaw = yaw; camDist = dist; } };
+
+// on phones, go fullscreen when the game starts (browser chrome eats a lot of a small screen)
+if (MOBILE) for (const id of ['start', 'continue']) document.getElementById(id)?.addEventListener('click', () => {
+  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+});
