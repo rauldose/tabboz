@@ -8,6 +8,11 @@ import { createRace } from './race.js';
 import { createFight } from './fight.js';
 import { createDate } from './date.js';
 import { createDance } from './dance.js';
+import { Sky } from '../vendor/addons/objects/Sky.js';
+import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from '../vendor/addons/postprocessing/OutputPass.js';
 
 const canvas = document.getElementById('scene');
 // phones and tablets get a lighter setup: smaller shadow map, capped resolution, fewer NPCs
@@ -21,11 +26,49 @@ renderer.setPixelRatio(pixelRatio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = MOBILE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 0.95;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xb0c4de, 60, 180);
-const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+scene.fog = new THREE.FogExp2(0xb0c4de, 0.0034);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 600);
+
+// physical sky (Preetham); it also lights the scene through a PMREM environment map
+const sky = new Sky();
+sky.scale.setScalar(500);
+scene.add(sky);
+const skyU = sky.material.uniforms;
+skyU.turbidity.value = 6; skyU.rayleigh.value = 1.6; skyU.mieCoefficient.value = 0.006; skyU.mieDirectionalG.value = 0.85;
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene();
+const envSky = new Sky(); envSky.scale.setScalar(500); envScene.add(envSky);
+let envRT = null, envHour = -1;
+function updateEnvironment(sunDir, hour) {
+  if (Math.abs(hour - envHour) < (MOBILE ? 1 : 0.25) && envRT) return; // re-bake every 15 game minutes (an hour on phones)
+  envHour = hour;
+  for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) envSky.material.uniforms[k].value = skyU[k].value;
+  envSky.material.uniforms.sunPosition.value.copy(sunDir);
+  const old = envRT;
+  envRT = pmrem.fromScene(envScene, 0, 0.1, 1000);
+  scene.environment = envRT.texture;
+  old?.dispose();
+}
+// stars, for the nights out
+const stars = (() => {
+  const n = 1500, p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u); p.set([Math.cos(a) * r * 420, Math.abs(u) * 420 + 20, Math.sin(a) * r * 420], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+  scene.add(pts); return pts;
+})();
+// bloom (desktop only): neon, lamps and lit windows glow at night
+let composer = null, bloom = null;
+if (!MOBILE) {
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.4, 0.5, 0.9);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+}
 
 const hemi = new THREE.HemisphereLight(0xddeeff, 0x445533, 0.9);
 scene.add(hemi);
@@ -162,6 +205,7 @@ function startDance(info) {
   if (riding) { riding = false; scooter.visible = false; }
   keys.clear();
   dance = createDance({
+    renderer,
     info, look: R.lookColors(R.state), playerSex: R.state.sesso === 'F' ? 'F' : 'M',
     audio: Snd.audioCtx(), muted: Snd.isMuted(),
     onEnd: res => { dance = null; UI.showMessages(R.finishDance(R.state, info, res)); },
@@ -186,6 +230,7 @@ function startDate(info) {
     shoes: pal([0x111111, 0xffffff, 0xc62828], 11),
   };
   date = createDate({
+    renderer,
     info, look: R.lookColors(R.state), playerSex: R.state.sesso === 'F' ? 'F' : 'M', partnerLook, startMood: info.startMood,
     onSound: k => {
       if (k === 'tick') Snd.beep(660, 0.06);
@@ -243,6 +288,7 @@ function startRace(info) {
   camDist = 9;
   raceEl.hidden = false;
   UI.toast(`Gara clandestina contro il ${info.opp}: due giri della circonvallazione. W accelera, S frena, A/D sterza, Esc abbandona.`);
+  world.setTraffic(false); // the ring road is closed for the race (illegally)
   race = createRace({
     scene, colliders: world.colliders, player, scooter,
     me: { vmax: sp.me }, opp: { nome: info.opp, vmax: sp.opp },
@@ -251,7 +297,7 @@ function startRace(info) {
     onFinish: f => Snd.play(f === 'win' ? 303 + Math.floor(Math.random() * 3) : 302),
     onEnd: (result, damage) => {
       const time = race.state.time;
-      race = null; raceEl.hidden = true; camDist = savedDist;
+      race = null; raceEl.hidden = true; camDist = savedDist; world.setTraffic(true);
       UI.showMessages(R.finishRace(R.state, result, damage, time));
       if (!R.hasScooter(R.state)) { riding = false; scooter.visible = false; }
     },
@@ -268,6 +314,7 @@ const tmp = new THREE.Vector3();
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
+  if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
   camera.aspect = w / h;
   camera.fov = w < h ? 72 : 55; // portrait phones: see more than a slice of the street
   camera.updateProjectionMatrix();
@@ -353,6 +400,7 @@ function frame() {
   }
 
   updateNPCs(npcs, dt, t, world.colliders);
+  world.tick(dt, t, player.position, () => Snd.horn());
 
   // doors
   nearDoor = null;
@@ -367,12 +415,25 @@ function frame() {
   const sunAng = ((hour - 6) / 12) * Math.PI;
   sun.position.set(player.position.x + Math.cos(sunAng) * 80, 10 + Math.sin(sunAng) * 90, player.position.z + 30);
   sun.target.position.copy(player.position);
-  sun.intensity = 0.15 + daylight * 1.5;
-  hemi.intensity = 0.25 + daylight * 0.7;
-  const sky = new THREE.Color(0x0b1026).lerp(new THREE.Color(0x87b5e8), daylight);
-  if (hour > 17 && hour < 20) sky.lerp(new THREE.Color(0xff8a50), 0.35 * (1 - Math.abs(hour - 18.5) / 1.5));
-  scene.background = sky; scene.fog.color.copy(sky);
+  const sunDir = tmp.set(Math.cos(sunAng), Math.sin(sunAng), 0.35).normalize();
+  skyU.sunPosition.value.copy(sunDir);
+  sky.position.copy(camera.position);
+  updateEnvironment(sunDir.clone(), hour);
+  const golden = THREE.MathUtils.clamp(1 - Math.abs(sunDir.y) * 4, 0, 1); // warm light near sunrise/sunset
+  sun.color.setRGB(1, 0.92 - golden * 0.3, 0.85 - golden * 0.5);
+  sun.intensity = daylight * 3.4;
+  hemi.intensity = 0.16 + daylight * 0.12; // a bit of moonlight at night
+  hemi.color.setRGB(0.75 + daylight * 0.2, 0.82 + daylight * 0.12, 1);
+  scene.environmentIntensity = 0.22 + daylight * 0.5;
+  stars.material.opacity = THREE.MathUtils.clamp(1 - daylight * 4, 0, 1);
+  stars.position.copy(camera.position);
+  // fog takes the colour of the horizon
+  const fogC = new THREE.Color(0x0a0f1e).lerp(new THREE.Color(0xc2d4e6), daylight);
+  if (golden > 0 && daylight > 0) fogC.lerp(new THREE.Color(0xe8a878), golden * 0.5);
+  scene.fog.color.copy(fogC);
+  scene.background = null;
   const night = daylight < 0.25;
+  if (bloom) bloom.strength = night ? 0.85 : 0.18;
   world.update(t, night);
   scooter.userData.lampMat.emissive.setHex(night && riding ? 0xffffcc : 0);
 
@@ -382,15 +443,15 @@ function frame() {
   let dist = camDist;
   for (let k = 1; k <= 40; k++) {
     const f = (k / 40) * camDist;
-    const cx = focus.x + Math.sin(camYaw) * f, cz = focus.z + Math.cos(camYaw) * f, cy = 2 + f * 0.6;
+    const cx = focus.x + Math.sin(camYaw) * f, cz = focus.z + Math.cos(camYaw) * f, cy = 2 + f * 0.4;
     if (world.colliders.some(c => c.h && cy < c.h && cx > c.minX - 0.8 && cx < c.maxX + 0.8 && cz > c.minZ - 0.8 && cz < c.maxZ + 0.8)) { dist = Math.max(3, f - camDist / 40); break; }
   }
-  tmp.set(Math.sin(camYaw) * dist, 2 + dist * 0.6, Math.cos(camYaw) * dist).add(focus);
+  tmp.set(Math.sin(camYaw) * dist, 2 + dist * 0.4, Math.cos(camYaw) * dist).add(focus);
   camera.position.lerp(tmp, Math.min(1, dt * 5));
-  camera.lookAt(focus.x, focus.y + 2, focus.z);
+  camera.lookAt(focus.x, focus.y + 2.6, focus.z);
   if (fight && fight.shake) camera.position.add(tmp.set((Math.random() - 0.5) * fight.shake, (Math.random() - 0.5) * fight.shake, 0));
 
-  renderer.render(scene, camera);
+  if (composer) composer.render(); else renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

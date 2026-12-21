@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Tabboz Simulator 3D</title>
 <link rel="icon" href="../resources/icons/1.ico">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <!-- cache-busting: bump v= on every release so browsers never mix old and new modules -->
-<script type="importmap">{"imports": {"./js/main.js": "./js/main.js?v=10", "./js/ui.js": "./js/ui.js?v=10", "./js/rules.js": "./js/rules.js?v=10", "./js/world.js": "./js/world.js?v=10", "./js/audio.js": "./js/audio.js?v=10", "./js/race.js": "./js/race.js?v=10", "./js/fight.js": "./js/fight.js?v=10", "./js/date.js": "./js/date.js?v=10", "./js/dance.js": "./js/dance.js?v=10"}}</script>
+<script type="importmap">{"imports": {"three": "./vendor/three.module.js", "./js/main.js": "./js/main.js?v=11", "./js/ui.js": "./js/ui.js?v=11", "./js/rules.js": "./js/rules.js?v=11", "./js/world.js": "./js/world.js?v=11", "./js/audio.js": "./js/audio.js?v=11", "./js/race.js": "./js/race.js?v=11", "./js/fight.js": "./js/fight.js?v=11", "./js/date.js": "./js/date.js?v=11", "./js/dance.js": "./js/dance.js?v=11"}}</script>
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -91,6 +91,6 @@
   setTimeout(function () { if (!window.tabbozReady) fail('timeout (connessione lenta?)'); }, 20000);
 })();
 </script>
-<script type="module" src="js/main.js?v=10"></script>
+<script type="module" src="js/main.js?v=11"></script>
 </body>
 </html>

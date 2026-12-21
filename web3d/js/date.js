@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { makePerson, posePerson, setOutfit, signTexture } from './world.js';
 import { bubble, burst } from './fight.js';
+import { RoomEnvironment } from '../vendor/addons/environments/RoomEnvironment.js';
 
 const $ = id => document.getElementById(id);
 const ANSWER_TIME = 8;
@@ -14,7 +15,7 @@ function canvasTex(w, h, draw) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-const lam = (color, o = {}) => new THREE.MeshLambertMaterial({ color, ...o });
+const lam = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...o });
 function box(w, h, d, m, x, y, z, parent) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); parent.add(b); return b; }
 function cyl(rt, rb, h, m, x, y, z, parent, seg = 16) { const c = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); c.position.set(x, y, z); parent.add(c); return c; }
 
@@ -72,11 +73,11 @@ function buildPizzeria(scene) {
     g.fillStyle = '#fff8e1'; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(30 + Math.random() * 68, 30 + Math.random() * 68, 8, 0, 7); g.fill(); }
     g.fillStyle = '#2e7d32'; for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(40 + Math.random() * 48, 40 + Math.random() * 48, 6, 3, Math.random() * 3, 0, 7); g.fill(); }
   });
-  const pizzaM = [lam(0xe0a050), new THREE.MeshLambertMaterial({ map: pizzaTex }), lam(0xe0a050)];
+  const pizzaM = [lam(0xe0a050), new THREE.MeshStandardMaterial({ map: pizzaTex, roughness: 0.6 }), lam(0xe0a050)];
   for (const sx of [-0.55, 0.55]) {
     cyl(0.42, 0.42, 0.02, lam(0xffffff), sx, 1.65, 0, table, 20);
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 20), pizzaM); p.position.set(sx, 1.67, 0); table.add(p);
-    const glass = cyl(0.08, 0.06, 0.28, new THREE.MeshLambertMaterial({ color: 0xbbdefb, transparent: true, opacity: 0.5 }), sx * 0.9, 1.78, 0.6, table, 10);
+    const glass = cyl(0.08, 0.06, 0.28, new THREE.MeshStandardMaterial({ roughness: 0.6,  color: 0xbbdefb, transparent: true, opacity: 0.5 }), sx * 0.9, 1.78, 0.6, table, 10);
     cyl(0.07, 0.055, 0.15, lam(0x6d0f1a), sx * 0.9, 1.73, 0.6, table, 10); glass.renderOrder = 2;
   }
   cyl(0.05, 0.05, 0.3, lam(0xfff8e1), 0, 1.79, -0.4, table, 8);
@@ -99,6 +100,7 @@ export function createDate(opts) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
   const fx = buildPizzeria(scene);
+  if (opts.renderer) { const pm = new THREE.PMREMGenerator(opts.renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35; pm.dispose(); }
 
   // the two of you, plus a bored waiter
   const me = makePerson({ sex: opts.playerSex || 'M', shades: true }); setOutfit(me, opts.look);

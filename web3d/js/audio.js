@@ -64,3 +64,13 @@ export function audioCtx() {
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   return ctx;
 }
+
+// a tired Fiat horn, for the traffic
+export function horn() {
+  if (muted) return;
+  const ac = audioCtx(); if (!ac) return;
+  const t = ac.currentTime, g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.02); g.gain.setValueAtTime(0.06, t + 0.32); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+  g.connect(ac.destination);
+  for (const f of [415, 523]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(g); o.start(t); o.stop(t + 0.42); }
+}

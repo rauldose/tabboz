@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { makePerson, posePerson, setOutfit, signTexture } from './world.js';
 import { bubble } from './fight.js';
+import { RoomEnvironment } from '../vendor/addons/environments/RoomEnvironment.js';
 
 const $ = id => document.getElementById(id);
 const BPM = 128, BEAT = 60 / BPM;
@@ -78,17 +79,17 @@ function buildClub(scene) {
     const t = new THREE.Mesh(tileGeo, m); t.position.set((i - (N - 1) / 2) * S, 0.05, (j - (N - 1) / 2) * S - 2);
     scene.add(t); tiles.push({ m, i, j });
   }
-  const dark = new THREE.MeshLambertMaterial({ color: 0x140a20 });
+  const dark = new THREE.MeshStandardMaterial({ roughness: 0.5,  color: 0x140a20 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), dark); floor.rotation.x = -Math.PI / 2; scene.add(floor);
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(40, 14), new THREE.MeshLambertMaterial({ color: 0x1d0b33 })); back.position.set(0, 7, -10); scene.add(back);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(40, 14), new THREE.MeshStandardMaterial({ roughness: 0.5,  color: 0x1d0b33 })); back.position.set(0, 7, -10); scene.add(back);
   // DJ booth with neon sign and speaker stacks
-  const booth = new THREE.Mesh(new THREE.BoxGeometry(5, 1.6, 1.4), new THREE.MeshLambertMaterial({ color: 0x222222 })); booth.position.set(0, 1.6, -8.4); scene.add(booth);
+  const booth = new THREE.Mesh(new THREE.BoxGeometry(5, 1.6, 1.4), new THREE.MeshStandardMaterial({ roughness: 0.5,  color: 0x222222 })); booth.position.set(0, 1.6, -8.4); scene.add(booth);
   const boothFront = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.4), new THREE.MeshBasicMaterial({ map: signTexture('DJ ZARRO', '#ff00aa', '#fff', 256, 64) })); boothFront.position.set(0, 1.6, -7.69); scene.add(boothFront);
-  const riser = new THREE.Mesh(new THREE.BoxGeometry(7, 0.8, 3), new THREE.MeshLambertMaterial({ color: 0x111111 })); riser.position.set(0, 0.4, -8.6); scene.add(riser);
+  const riser = new THREE.Mesh(new THREE.BoxGeometry(7, 0.8, 3), new THREE.MeshStandardMaterial({ roughness: 0.5,  color: 0x111111 })); riser.position.set(0, 0.4, -8.6); scene.add(riser);
   const neon = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.5), new THREE.MeshBasicMaterial({ map: signTexture('TUNZ TUNZ (EXTENDED MIX)', '#000', '#36e2ff', 512, 80), transparent: true }));
   neon.position.set(0, 7.5, -9.9); scene.add(neon);
-  const spk = new THREE.MeshLambertMaterial({ color: 0x0b0b0b });
-  const cone = new THREE.MeshLambertMaterial({ color: 0x333333 });
+  const spk = new THREE.MeshStandardMaterial({ roughness: 0.5,  color: 0x0b0b0b });
+  const cone = new THREE.MeshStandardMaterial({ roughness: 0.5,  color: 0x333333 });
   const woofers = [];
   for (const sx of [-6, 6]) {
     const st = new THREE.Mesh(new THREE.BoxGeometry(2, 5, 1.6), spk); st.position.set(sx, 2.5, -8.5); scene.add(st);
@@ -114,6 +115,7 @@ export function createDance(opts) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 100);
   const club = buildClub(scene);
+  if (opts.renderer) { const pm = new THREE.PMREMGenerator(opts.renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.12; pm.dispose(); }
 
   const me = makePerson({ sex: opts.playerSex || 'M', shades: true }); setOutfit(me, opts.look);
   me.position.set(0, 0.1, 1.2); scene.add(me);
